@@ -1,0 +1,142 @@
+﻿@model ROKA_Employee_Management.Models.DashboardViewModel
+@{
+    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+    ViewData["Title"] = "Dashboard";
+    ViewData["ActiveNav"] = "dashboard";
+    ViewData["HasNotifications"] = Model.HasNotifications;
+
+    string StatusClass(ROKA_Employee_Management.Models.RequestStatus s) => s switch
+    {
+        ROKA_Employee_Management.Models.RequestStatus.Approved => "dash-status dash-status--approved",
+        ROKA_Employee_Management.Models.RequestStatus.Pending => "dash-status dash-status--pending",
+        _ => "dash-status dash-status--rejected"
+    };
+}
+
+<main id="dash-content" class="dash-content">
+
+    <!-- ========== Stat cards ========== -->
+    <section id="dash-stats" class="dash-stats" aria-label="Summary">
+
+        <article id="dash-stat-leave" class="dash-stat dash-stat--teal" data-testid="dash-stat-leave">
+            <span class="dash-stat-icon dash-stat-icon--teal"><img src="~/images/icons/calendar.svg" alt="" aria-hidden="true" /></span>
+            <div>
+                <p class="dash-stat-label">Remaining Leave</p>
+                <p class="dash-stat-value" data-testid="dash-stat-leave-value">@Model.RemainingLeaveDays Days</p>
+            </div>
+        </article>
+
+        <article id="dash-stat-pending" class="dash-stat dash-stat--amber" data-testid="dash-stat-pending">
+            <span class="dash-stat-icon dash-stat-icon--amber"><img src="~/images/icons/clock.svg" alt="" aria-hidden="true" /></span>
+            <div>
+                <p class="dash-stat-label">Pending Requests</p>
+                <p class="dash-stat-value" data-testid="dash-stat-pending-value">@Model.PendingRequests</p>
+            </div>
+        </article>
+
+        <article id="dash-stat-overtime" class="dash-stat dash-stat--navy" data-testid="dash-stat-overtime">
+            <span class="dash-stat-icon dash-stat-icon--slate"><img src="~/images/icons/Overtime_Requests.svg" alt="" aria-hidden="true" /></span>
+            <div>
+                <p class="dash-stat-label">Overtime Hours</p>
+                <p class="dash-stat-value" data-testid="dash-stat-overtime-value">@Model.OvertimeHours.ToString("0.#") hrs</p>
+            </div>
+        </article>
+
+        <article id="dash-stat-undertime" class="dash-stat dash-stat--gray" data-testid="dash-stat-undertime">
+            <span class="dash-stat-icon dash-stat-icon--gray"><img src="~/images/icons/warning_triangle.svg" alt="" aria-hidden="true" /></span>
+            <div>
+                <p class="dash-stat-label">Undertime Requests</p>
+                <p class="dash-stat-value" data-testid="dash-stat-undertime-value">@Model.UndertimeRequests</p>
+            </div>
+        </article>
+    </section>
+
+    <!-- ========== Leave balances ========== -->
+    <section id="dash-balances" class="dash-panel" data-testid="dash-balances" aria-labelledby="dash-balances-title">
+        <h2 id="dash-balances-title" class="dash-panel-title">Leave Balances by Type</h2>
+
+        <div class="dash-balances-grid">
+            @for (var i = 0; i < Model.LeaveBalances.Count; i++)
+            {
+                var b = Model.LeaveBalances[i];
+                <div id="dash-balance-@i" class="dash-balance" data-testid="dash-balance-@i">
+                    <div class="dash-balance-head">
+                        <span>@b.Name</span>
+                        <span>@b.Used/@b.Total days</span>
+                    </div>
+                    <div class="dash-progress" role="progressbar" aria-label="@b.Name"
+                         aria-valuemin="0" aria-valuemax="@b.Total" aria-valuenow="@b.Used">
+                        <div class="dash-progress-fill" style="width:@(b.Percent)%"></div>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+
+    <!-- ========== Recent requests ========== -->
+    <section id="dash-recent" class="dash-panel dash-panel--table" data-testid="dash-recent" aria-labelledby="dash-recent-title">
+        <div class="dash-panel-head">
+            <h2 id="dash-recent-title" class="dash-panel-title">Recent Requests</h2>
+            <a id="dash-new-request" class="dash-button" data-testid="dash-new-request" href="#">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+                New Request
+            </a>
+        </div>
+
+        <div class="dash-table-scroll">
+            <table id="dash-table" class="dash-table" data-testid="dash-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Request ID</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Date &amp; Duration</th>
+                        <th scope="col">Reason</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="dash-col-action">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.RecentRequests.Any())
+                    {
+                        <tr><td colspan="6" class="dash-empty">No requests yet. Select New Request to file one.</td></tr>
+                    }
+                    @foreach (var r in Model.RecentRequests)
+                    {
+                        var key = r.RequestId.TrimStart('#').ToLowerInvariant();
+                        <tr id="dash-row-@key" data-testid="dash-row-@key">
+                            <td>@r.RequestId</td>
+                            <td>@r.Type</td>
+                            <td>@r.DateAndDuration</td>
+                            <td>@r.Reason</td>
+                            <td><span class="@StatusClass(r.Status)">@r.Status</span></td>
+                            <td class="dash-col-action">
+                                <div class="dash-actions">
+                                    @if (r.Status == ROKA_Employee_Management.Models.RequestStatus.Pending)
+                                    {
+                                        <button type="button" class="dash-action" aria-label="Delete @r.RequestId"
+                                                data-testid="dash-delete-@key">
+                                            <img src="~/images/icons/Delete_request.svg" alt="" aria-hidden="true" />
+                                        </button>
+                                        <button type="button" class="dash-action" aria-label="Edit @r.RequestId"
+                                                data-testid="dash-edit-@key">
+                                            <img src="~/images/icons/edit_request.svg" alt="" aria-hidden="true" />
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="dash-action" aria-label="View @r.RequestId"
+                                                data-testid="dash-view-@key">
+                                            <img src="~/images/icons/View_request.svg" alt="" aria-hidden="true" />
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>

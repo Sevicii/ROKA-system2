@@ -26,13 +26,15 @@ namespace ROKA_Employee_Management.Controllers
 
             // TODO (next step): verify credentials against the database
             // (e.g. IAuthService / ASP.NET Core Identity), sign the user in with
-            // cookie authentication, honour model.RememberMe, then redirect:
-            //     return RedirectToAction("Index", "Home");
-            //
-            // Until that exists, show a form-level error so the flow is testable.
-            ModelState.AddModelError(string.Empty, "Sign-in is not connected to the database yet.");
-            model.Password = string.Empty;
-            return View(model);
+            // cookie authentication and honour model.RememberMe.
+            // If the credentials are wrong, add an error and return the view:
+            //     ModelState.AddModelError(string.Empty, "Invalid email or password.");
+            //     model.Password = string.Empty;
+            //     return View(model);
+
+            // TEMPORARY: any valid email + password goes straight to the dashboard
+            // so you can test the flow. Remove this once real sign-in exists.
+            return RedirectToAction("Index", "Dashboard");
         }
 
         // GET: /Account/ForgotPassword  (placeholder so the link doesn't 404)

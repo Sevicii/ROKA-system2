@@ -1,0 +1,104 @@
+﻿@{
+    // Each page sets: ViewData["Title"], ViewData["ActiveNav"] (dashboard | leave | overtime | undertime | history)
+    var active = ViewData["ActiveNav"] as string ?? "dashboard";
+    var hasNotifications = ViewData["HasNotifications"] as bool? ?? false;
+
+    string NavClass(string key) => active == key ? "dash-nav-link dash-nav-link--active" : "dash-nav-link";
+    string Current(string key) => active == key ? "page" : null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] | ROKA Employee Leave &amp; Overtime Management System</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+</head>
+<body id="dash-body">
+
+    <div id="dash-shell" class="dash-shell" data-testid="dash-shell">
+
+        <!-- ========== Sidebar ========== -->
+        <aside id="dash-sidebar" class="dash-sidebar" data-testid="dash-sidebar">
+            <a id="dash-logo-link" class="dash-logo-link" asp-controller="Dashboard" asp-action="Index">
+                <img id="dash-logo" class="dash-logo" data-testid="dash-logo"
+                     src="~/images/logo/roka_logo2.png" alt="ROKA" />
+            </a>
+
+            <nav id="dash-nav" class="dash-nav" aria-label="Main navigation">
+                <a id="dash-nav-dashboard" class="@NavClass("dashboard")" data-testid="dash-nav-dashboard"
+                   asp-controller="Dashboard" asp-action="Index" aria-current="@Current("dashboard")">
+                    <img src="~/images/icons/Dashboard_icon.svg" alt="" aria-hidden="true" />
+                    <span>Dashboard</span>
+                </a>
+                <a id="dash-nav-leave" class="@NavClass("leave")" data-testid="dash-nav-leave"
+                   href="#" aria-current="@Current("leave")">
+                    <img src="~/images/icons/leave_request.svg" alt="" aria-hidden="true" />
+                    <span>Leave Requests</span>
+                </a>
+                <a id="dash-nav-overtime" class="@NavClass("overtime")" data-testid="dash-nav-overtime"
+                   href="#" aria-current="@Current("overtime")">
+                    <img src="~/images/icons/Overtime_Requests.svg" alt="" aria-hidden="true" />
+                    <span>Overtime Requests</span>
+                </a>
+                <a id="dash-nav-undertime" class="@NavClass("undertime")" data-testid="dash-nav-undertime"
+                   href="#" aria-current="@Current("undertime")">
+                    <img src="~/images/icons/Overtime_Requests.svg" alt="" aria-hidden="true" />
+                    <span>Undertime Requests</span>
+                </a>
+            </nav>
+
+            <a id="dash-nav-history" class="@NavClass("history") dash-nav-link--bottom" data-testid="dash-nav-history"
+               href="#" aria-current="@Current("history")">
+                <img src="~/images/icons/hitory.svg" alt="" aria-hidden="true" />
+                <span>Request History</span>
+            </a>
+        </aside>
+
+        <!-- ========== Main panel ========== -->
+        <div id="dash-main" class="dash-main" data-testid="dash-main">
+
+            <header id="dash-topbar" class="dash-topbar">
+                <h1 id="dash-page-title" class="dash-page-title" data-testid="dash-page-title">@ViewData["Title"]</h1>
+
+                <div class="dash-topbar-tools">
+                    <form id="dash-search-form" class="dash-search" role="search" method="get" onsubmit="return false;">
+                        <svg class="dash-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2" />
+                            <path d="M15.5 15.5 21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                        </svg>
+                        <input id="dash-search-input" class="dash-search-input" data-testid="dash-search-input"
+                               type="search" placeholder="Search..." aria-label="Search" />
+                    </form>
+
+                    <button id="dash-notification-button" class="dash-icon-button" data-testid="dash-notification-button"
+                            type="button" aria-label="Notifications">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15L6 16.5Z" fill="none" stroke="currentColor"
+                                  stroke-width="1.8" stroke-linejoin="round" />
+                            <path d="M10 20.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                        </svg>
+                        @if (hasNotifications)
+                        {
+                            <span id="dash-notification-dot" class="dash-notification-dot" data-testid="dash-notification-dot"></span>
+                        }
+                    </button>
+
+                    <button id="dash-profile-button" class="dash-profile-button" data-testid="dash-profile-button"
+                            type="button" aria-label="Profile">
+                        <img src="~/images/icons/default_profile.png" alt="" aria-hidden="true" />
+                    </button>
+                </div>
+            </header>
+
+            @RenderBody()
+        </div>
+    </div>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
