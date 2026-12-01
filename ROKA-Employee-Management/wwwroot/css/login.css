@@ -1,0 +1,438 @@
+﻿/* =========================================================
+   ROKA – Login page
+   Place at: wwwroot/css/login.css
+
+   Responsive strategy
+   -------------------
+   Everything is sized in rem. The root font-size follows
+   whichever is the tighter constraint – viewport width or
+   viewport height – so the whole card scales as one unit.
+   Reference design = 1440 x 900  ->  16px.
+     1280x720   -> ~13px     1366x768  -> ~13.7px
+     1536x864   -> ~15.4px   1920x1080 -> ~19.2px
+     2560x1440  -> 20px (capped)
+   ========================================================= */
+
+:root {
+    --roka-navy: #0f3f6e;
+    --roka-navy-deep: #123c68;
+    --roka-teal: #1f7f77;
+    --roka-text-muted: #6b7a90;
+    --roka-border: #7b8aa6;
+    --roka-error: #b3261e;
+    --login-card-bg: rgba(255, 255, 255, 0.68);
+    --login-card-border: rgba(255, 255, 255, 0.65);
+    font-size: clamp(12px, min(1.111vw, 1.778vh), 20px);
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    min-height: 100%;
+}
+
+body {
+    font-family: "Roboto", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    color: var(--roka-navy);
+    background-color: #b9c6d3; /* shown while the image loads */
+    background-image: url("/images/backgrounds/login_bg.png");
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Page layout ---------- */
+
+.login-page {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center; /* card + footer centered as one block */
+    padding: 2rem 1rem;
+}
+
+/* ---------- Card ---------- */
+
+.login-card {
+    width: 35rem; /* 560px @16px */
+    max-width: 100%;
+    padding: 3rem 3.5rem 3.5rem;
+    background: var(--login-card-bg);
+    border: 1px solid var(--login-card-border);
+    border-radius: 1.5rem;
+    box-shadow: 0 1.5rem 3.5rem rgba(15, 63, 110, 0.12);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+}
+
+.login-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+/* roka_logo.png is a roughly square image with a lot of transparent padding
+   above and below the artwork. Crop to a fixed banner (object-fit: cover keeps
+   the centre) so the spacing matches the design instead of the image padding. */
+.login-logo {
+    display: block;
+    width: 16.25rem;
+    max-width: 100%;
+    height: 5.6rem;
+    object-fit: cover;
+    object-position: center;
+}
+
+.login-title {
+    margin: 1.5rem 0 0;
+    font-size: 2.5rem;
+    line-height: 1.2;
+    font-weight: 700;
+    color: var(--roka-navy);
+    letter-spacing: -0.01em;
+}
+
+/* ---------- Form ---------- */
+
+.login-form {
+    margin-top: 1.625rem;
+    display: flex;
+    flex-direction: column;
+}
+
+.login-form-error {
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.75rem;
+    background: rgba(179, 38, 30, 0.08);
+    border: 1px solid rgba(179, 38, 30, 0.35);
+    color: var(--roka-error);
+    font-size: 0.9375rem;
+    text-align: center;
+}
+
+.login-field + .login-field {
+    margin-top: 1.5rem;
+}
+
+.login-input-wrap {
+    position: relative;
+}
+
+.login-input {
+    display: block;
+    width: 100%;
+    height: 3.5rem;
+    padding: 0 1.25rem 0 3.5rem;
+    font: inherit;
+    font-size: 1.0625rem;
+    color: var(--roka-navy);
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid var(--roka-border);
+    border-radius: 999px;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.login-input--has-action {
+    padding-right: 3.5rem;
+}
+
+.login-input::placeholder {
+    color: var(--roka-text-muted);
+    opacity: 1;
+}
+
+.login-input:hover {
+    border-color: var(--roka-navy);
+}
+
+.login-input:focus-visible {
+    border-color: var(--roka-navy);
+    box-shadow: 0 0 0 0.1875rem rgba(31, 127, 119, 0.28);
+}
+
+.login-input[aria-invalid="true"] {
+    border-color: var(--roka-error);
+}
+
+    .login-input[aria-invalid="true"]:focus-visible {
+        box-shadow: 0 0 0 0.1875rem rgba(179, 38, 30, 0.22);
+    }
+
+.login-input-icon {
+    position: absolute;
+    left: 1.125rem;
+    top: 50%;
+    width: 1.5rem;
+    height: 1.5rem;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.login-password-toggle {
+    position: absolute;
+    right: 0.75rem;
+    top: 50%;
+    width: 2.25rem;
+    height: 2.25rem;
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+    .login-password-toggle img {
+        width: 1.5rem;
+        height: 1.5rem;
+        pointer-events: none;
+    }
+
+    .login-password-toggle:hover {
+        background: rgba(15, 63, 110, 0.08);
+    }
+
+    .login-password-toggle:focus-visible {
+        outline: 0.125rem solid var(--roka-teal);
+        outline-offset: 0.125rem;
+    }
+
+.login-field-error {
+    margin: 0.375rem 0 0 1.25rem;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    color: var(--roka-error);
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* ---------- Options row ---------- */
+
+.login-options {
+    margin-top: 1.375rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0 0.125rem;
+}
+
+.login-remember {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    font-size: 1.0625rem;
+    font-weight: 500;
+    color: var(--roka-navy);
+    cursor: pointer;
+    user-select: none;
+}
+
+.login-remember-checkbox {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    display: grid;
+    place-content: center;
+    background: transparent;
+    border: 0.125rem solid var(--roka-navy);
+    border-radius: 0.1875rem;
+    cursor: pointer;
+}
+
+    .login-remember-checkbox::after {
+        content: "";
+        width: 0.5rem;
+        height: 0.5rem;
+        background: var(--roka-navy);
+        border-radius: 0.0625rem;
+        transform: scale(0);
+        transition: transform 0.1s ease;
+    }
+
+    .login-remember-checkbox:checked::after {
+        transform: scale(1);
+    }
+
+    .login-remember-checkbox:focus-visible {
+        outline: 0.125rem solid var(--roka-teal);
+        outline-offset: 0.1875rem;
+    }
+
+.login-link {
+    color: var(--roka-navy);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+
+.login-link--strong {
+    font-size: 1.0625rem;
+    font-weight: 500;
+}
+
+.login-link:hover {
+    color: var(--roka-teal);
+}
+
+.login-link:focus-visible {
+    outline: 0.125rem solid var(--roka-teal);
+    outline-offset: 0.125rem;
+    border-radius: 0.125rem;
+}
+
+/* ---------- Submit ---------- */
+
+.login-submit {
+    margin-top: 2.25rem;
+    width: 100%;
+    height: 3.5rem;
+    font: inherit;
+    font-size: 1.45rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: #fff;
+    background: linear-gradient(90deg, #11416f 0%, #1f7f77 100%);
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: filter 0.15s ease, transform 0.05s ease, box-shadow 0.15s ease;
+}
+
+    .login-submit:hover {
+        filter: brightness(1.08);
+        box-shadow: 0 0.5rem 1.25rem rgba(15, 63, 110, 0.25);
+    }
+
+    .login-submit:active {
+        transform: translateY(1px);
+    }
+
+    .login-submit:focus-visible {
+        outline: 0.1875rem solid rgba(31, 127, 119, 0.5);
+        outline-offset: 0.1875rem;
+    }
+
+    .login-submit:disabled {
+        cursor: not-allowed;
+        filter: grayscale(0.4) brightness(1.05);
+        opacity: 0.7;
+        box-shadow: none;
+    }
+
+/* ---------- Register hint ---------- */
+
+.login-register-hint {
+    margin: 1.875rem auto 0;
+    max-width: 21rem;
+    text-align: center;
+    font-size: 1.0625rem;
+    line-height: 1.35;
+    color: var(--roka-text-muted);
+}
+
+.login-register-hint__lead {
+    color: var(--roka-navy);
+    font-weight: 500;
+}
+
+/* ---------- Footer ---------- */
+
+.login-footer {
+    margin-top: 2.5rem;
+    max-width: 100%;
+    text-align: center;
+    font-size: 0.8125rem;
+    line-height: 1.25;
+    color: var(--roka-navy);
+}
+
+    .login-footer p {
+        margin: 0;
+    }
+
+    .login-footer a {
+        color: inherit;
+        text-decoration: underline;
+    }
+
+        .login-footer a:hover {
+            color: var(--roka-teal);
+        }
+
+/* ---------- Safety nets ---------- */
+
+/* Very short windows (e.g. browser with toolbars on a 1366x600 area):
+   tighten vertical spacing; page still scrolls if it must. */
+@media (max-height: 640px) {
+    .login-page {
+        padding-block: 1rem;
+    }
+
+    .login-card {
+        padding-block: 2rem;
+    }
+
+    .login-title {
+        margin-top: 1rem;
+    }
+
+    .login-form {
+        margin-top: 1.25rem;
+    }
+
+    .login-field + .login-field {
+        margin-top: 1rem;
+    }
+
+    .login-submit {
+        margin-top: 1.5rem;
+    }
+
+    .login-register-hint {
+        margin-top: 1.25rem;
+    }
+
+    .login-footer {
+        margin-top: 1.25rem;
+    }
+}
+
+/* Narrow windows (snapped / split-screen desktop windows) */
+@media (max-width: 640px) {
+    :root {
+        font-size: 16px;
+    }
+
+    .login-card {
+        padding: 2rem 1.5rem;
+    }
+
+    .login-title {
+        font-size: 2rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
+    }
+}
