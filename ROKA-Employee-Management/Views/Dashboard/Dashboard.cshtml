@@ -1,0 +1,271 @@
+﻿@model ROKA_Employee_Management.Models.DashboardViewModel
+@using ROKA_Employee_Management.Models
+@using System.Globalization
+@{
+    Layout = "~/Views/Shared/_DashboardLayout.cshtml";
+    ViewData["Title"] = "Dashboard";
+    ViewData["ActiveNav"] = "dashboard";
+    ViewData["HasNotifications"] = Model.HasNotifications;
+    ViewData["EmployeeName"] = Model.EmployeeName;
+    ViewData["EmployeeEmail"] = Model.EmployeeEmail;
+
+    // 0.5 stays "0.5", 10 stays "10" (always with a dot, whatever the server culture)
+    string D(double d) => d.ToString("0.#", CultureInfo.InvariantCulture);
+
+    string StatusClass(RequestStatus s) => s switch
+    {
+        RequestStatus.Approved => "dash-status dash-status--approved",
+        RequestStatus.Pending => "dash-status dash-status--pending",
+        _ => "dash-status dash-status--rejected"
+    };
+}
+
+@* Anti-forgery token read by dashboard.js for the delete / edit calls *@
+@Html.AntiForgeryToken()
+
+<main id="dash-content" class="dash-content">
+
+    <!-- ========== Stat cards ========== -->
+    <section id="dash-stats" class="dash-stats" aria-label="Summary">
+
+        <article id="dash-stat-leave" class="dash-stat dash-stat--teal" data-testid="dash-stat-leave" title="Leave days still available across all leave types">
+            <span class="dash-stat-icon dash-stat-icon--teal"><img src="~/images/icons/calendar.svg" alt="" aria-hidden="true" /></span>
+            <div>
+                <p class="dash-stat-label">Remaining Leave</p>
+                <p id="dash-stat-leave-value" class="dash-stat-value" data-testid="dash-stat-leave-value">@D(Model.RemainingLeaveDays) @(Model.RemainingLeaveDays == 1 ? "Day" : "Days")</p>
+            </div>
+        </article>
+
+        <article id="dash-stat-pending" class="dash-stat dash-stat--amber" data-testid="dash-stat-pending" title="Requests (any type) waiting for your manager's decision">
+            <span class="dash-stat-icon dash-stat-icon--amber"><img src="~/images/icons/clock.svg" alt="" aria-hidden="true" /></span>
+            <div>
+                <p class="dash-stat-label">Pending Requests</p>
+                <p id="dash-stat-pending-value" class="dash-stat-value" data-testid="dash-stat-pending-value">@Model.PendingRequests</p>
+            </div>
+        </article>
+
+        <article id="dash-stat-overtime" class="dash-stat dash-stat--navy" data-testid="dash-stat-overtime" title="Overtime hours your manager approved">
+            <span class="dash-stat-icon dash-stat-icon--slate"><img src="~/images/icons/Overtime_Requests.svg" alt="" aria-hidden="true" /></span>
+            <div>
+                <p class="dash-stat-label">Overtime Hours</p>
+                <p id="dash-stat-overtime-value" class="dash-stat-value" data-testid="dash-stat-overtime-value">@D(Model.OvertimeHours) @(Model.OvertimeHours == 1 ? "hr" : "hrs")</p>
+            </div>
+        </article>
+
+        <article id="dash-stat-undertime" class="dash-stat dash-stat--gray" data-testid="dash-stat-undertime" title="Undertime requests your manager approved">
+            <span class="dash-stat-icon dash-stat-icon--gray"><img src="~/images/icons/warning_triangle.svg" alt="" aria-hidden="true" /></span>
+            <div>
+                <p class="dash-stat-label">Undertime Requests</p>
+                <p id="dash-stat-undertime-value" class="dash-stat-value" data-testid="dash-stat-undertime-value">@Model.UndertimeRequests</p>
+            </div>
+        </article>
+    </section>
+
+    <!-- ========== Leave balances ========== -->
+    <section id="dash-balances" class="dash-panel" data-testid="dash-balances" aria-labelledby="dash-balances-title">
+        <h2 id="dash-balances-title" class="dash-panel-title">Leave Balances by Type</h2>
+
+        <div class="dash-balances-grid">
+            @{
+                var balances = Model.LeaveBalances;
+            }
+            @for (var i = 0; i < balances.Count; i++)
+            {
+                var b = balances[i];
+                var state = b.IsEmpty ? " dash-balance--empty" : (b.IsLow ? " dash-balance--low" : "");
+                var label = $"{b.Name}: {D(b.Available)} of {D(b.Total)} days available. View breakdown";
+                <div id="dash-balance-@i" class="dash-balance@state" data-testid="dash-balance-@i" role="button" tabindex="0"
+                     data-type="@b.Name" data-total="@D(b.Total)" data-used="@D(b.Used)" data-pending="@D(b.PendingDays)"
+                     aria-haspopup="dialog" aria-label="@label">
+                    <span class="dash-balance-head">
+                        <span>@b.Name</span>
+                        <span class="dash-balance-amount" data-testid="dash-balance-amount-@i">@D(b.Available)/@D(b.Total) days</span>
+                    </span>
+                    <span class="dash-progress" aria-hidden="true">
+                        <span class="dash-progress-fill" style="width:@(b.Percent)%"></span>
+                    </span>
+                </div>
+            }
+        </div>
+    </section>
+
+    <!-- ========== Recent requests ========== -->
+    <section id="dash-recent" class="dash-panel dash-panel--table" data-testid="dash-recent" aria-labelledby="dash-recent-title"
+             data-delete-url="@Url.Action("DeleteRequest", "Dashboard")"
+             data-update-url="@Url.Action("UpdateRequest", "Dashboard")">
+        <div class="dash-panel-head">
+            <h2 id="dash-recent-title" class="dash-panel-title">Recent Requests</h2>
+            <a id="dash-new-request" class="dash-button" data-testid="dash-new-request" href="#">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+                New Request
+            </a>
+        </div>
+
+        <div class="dash-table-scroll">
+            <table id="dash-table" class="dash-table" data-testid="dash-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Request ID</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Date &amp; Duration</th>
+                        <th scope="col">Reason</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="dash-col-action">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="dash-table-body">
+                    @if (!Model.RecentRequests.Any())
+                    {
+                        <tr class="dash-empty-row"><td colspan="6" class="dash-empty">No requests yet. Select New Request to file one.</td></tr>
+                    }
+                    @foreach (var r in Model.RecentRequests)
+                    {
+                        var key = r.RequestId.TrimStart('#').ToLowerInvariant();
+                        <tr id="dash-row-@key" data-testid="dash-row-@key"
+                            data-request-id="@r.RequestId"
+                            data-type="@r.Type"
+                            data-date="@r.DateAndDuration"
+                            data-reason="@r.Reason"
+                            data-status="@r.Status"
+                            data-submitted="@r.SubmittedOn"
+                            data-reviewer="@r.ReviewedBy"
+                            data-reviewed="@r.ReviewedOn"
+                            data-remarks="@r.ManagerRemarks"
+                            data-leave-type="@r.LeaveType"
+                            data-days="@(r.Days.HasValue ? D(r.Days.Value) : "")">
+                            <td>@r.RequestId</td>
+                            <td>@r.Type</td>
+                            <td>@r.DateAndDuration</td>
+                            <td class="dash-cell-reason">@r.Reason</td>
+                            <td><span class="@StatusClass(r.Status)">@r.Status</span></td>
+                            <td class="dash-col-action">
+                                <div class="dash-actions">
+                                    @{
+                                        var canChange = r.Status == RequestStatus.Pending;
+                                        var lockedHint = "Only pending requests can be changed";
+                                    }
+                                    <button type="button" class="dash-action" data-action="view"
+                                            aria-label="View @r.RequestId" title="View" data-testid="dash-view-@key">
+                                        <img src="~/images/icons/View_request.svg" alt="" aria-hidden="true" />
+                                    </button>
+                                    <button type="button" class="dash-action" data-action="edit"
+                                            aria-label="Edit @r.RequestId" data-testid="dash-edit-@key"
+                                            title="@(canChange ? "Edit" : lockedHint)" disabled="@(!canChange)">
+                                        <img src="~/images/icons/edit_request.svg" alt="" aria-hidden="true" />
+                                    </button>
+                                    <button type="button" class="dash-action" data-action="delete"
+                                            aria-label="Delete @r.RequestId" data-testid="dash-delete-@key"
+                                            title="@(canChange ? "Delete" : lockedHint)" disabled="@(!canChange)">
+                                        <img src="~/images/icons/Delete_request.svg" alt="" aria-hidden="true" />
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<!-- ========== Leave balance breakdown ========== -->
+<dialog id="dash-balance-dialog" class="dash-dialog dash-dialog--small" data-testid="dash-balance-dialog" aria-labelledby="dash-balance-title">
+    <div class="dash-dialog-card">
+        <header class="dash-dialog-head">
+            <h2 id="dash-balance-title" class="dash-dialog-title"></h2>
+            <button type="button" class="dash-dialog-close" data-dialog-close aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </button>
+        </header>
+
+        <p id="dash-balance-summary" class="dash-balance-big" data-testid="dash-balance-summary"></p>
+        <div class="dash-progress dash-progress--lg" aria-hidden="true">
+            <div id="dash-balance-fill" class="dash-progress-fill"></div>
+        </div>
+
+        <dl class="dash-breakdown">
+            <div><dt>Total allowance</dt><dd id="dash-balance-total"></dd></div>
+            <div><dt>Used (approved)</dt><dd id="dash-balance-used"></dd></div>
+            <div><dt>Pending approval</dt><dd id="dash-balance-pending"></dd></div>
+            <div class="dash-breakdown-total"><dt>Available now</dt><dd id="dash-balance-available"></dd></div>
+        </dl>
+
+        <p class="dash-dialog-summary">Pending days are held until your manager approves or rejects the request.</p>
+
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-dialog-close>Close</button>
+        </footer>
+    </div>
+</dialog>
+
+<!-- ========== View popup (details + tracker) ========== -->
+<dialog id="dash-view-dialog" class="dash-dialog" data-testid="dash-view-dialog" aria-labelledby="dash-view-title">
+    <div class="dash-dialog-card">
+        <header class="dash-dialog-head">
+            <h2 id="dash-view-title" class="dash-dialog-title">Request details</h2>
+            <button type="button" class="dash-dialog-close" data-dialog-close aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </button>
+        </header>
+
+        <dl class="dash-details">
+            <div><dt>Request ID</dt><dd id="dash-view-id" data-testid="dash-view-id"></dd></div>
+            <div><dt>Type</dt><dd id="dash-view-type"></dd></div>
+            <div><dt>Date &amp; Duration</dt><dd id="dash-view-date"></dd></div>
+            <div><dt>Status</dt><dd id="dash-view-status"></dd></div>
+            <div class="dash-details-wide"><dt>Reason</dt><dd id="dash-view-reason"></dd></div>
+            <div id="dash-view-remarks-wrap" class="dash-details-wide" hidden>
+                <dt>Manager's remarks</dt><dd id="dash-view-remarks" data-testid="dash-view-remarks"></dd>
+            </div>
+        </dl>
+
+        <h3 class="dash-tracker-title">Request tracker</h3>
+        <ol id="dash-tracker" class="dash-tracker" data-testid="dash-tracker"></ol>
+
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-dialog-close>Close</button>
+        </footer>
+    </div>
+</dialog>
+
+<!-- ========== Edit popup ========== -->
+<dialog id="dash-edit-dialog" class="dash-dialog" data-testid="dash-edit-dialog" aria-labelledby="dash-edit-title">
+    <form id="dash-edit-form" class="dash-dialog-card" novalidate>
+        <header class="dash-dialog-head">
+            <h2 id="dash-edit-title" class="dash-dialog-title">Edit request</h2>
+            <button type="button" class="dash-dialog-close" data-dialog-close aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </button>
+        </header>
+
+        <p id="dash-edit-summary" class="dash-dialog-summary"></p>
+
+        <label for="dash-edit-reason" class="dash-label">Reason</label>
+        <textarea id="dash-edit-reason" class="dash-textarea" data-testid="dash-edit-reason"
+                  rows="4" maxlength="250"></textarea>
+        <p id="dash-edit-error" class="dash-field-error" data-testid="dash-edit-error" hidden></p>
+
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-dialog-close>Cancel</button>
+            <button id="dash-edit-save" type="submit" class="dash-button" data-testid="dash-edit-save">Save changes</button>
+        </footer>
+    </form>
+</dialog>
+
+<!-- ========== Delete confirmation ========== -->
+<dialog id="dash-delete-dialog" class="dash-dialog dash-dialog--small" data-testid="dash-delete-dialog" aria-labelledby="dash-delete-title">
+    <div class="dash-dialog-card">
+        <h2 id="dash-delete-title" class="dash-dialog-title">Delete this request?</h2>
+        <p id="dash-delete-text" class="dash-dialog-summary"></p>
+
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-dialog-close>Cancel</button>
+            <button id="dash-delete-confirm" type="button" class="dash-button dash-button--danger" data-testid="dash-delete-confirm">Delete request</button>
+        </footer>
+    </div>
+</dialog>
+
+<!-- ========== Toast ========== -->
+<div id="dash-toast" class="dash-toast" data-testid="dash-toast" role="status" aria-live="polite" hidden></div>

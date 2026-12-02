@@ -1,0 +1,142 @@
+﻿@model ROKA_Employee_Management.Models.LoginViewModel
+@{
+    Layout = null; // standalone page, no site navbar
+    ViewData["Title"] = "Sign In";
+
+    var emailError = ViewData.ModelState[nameof(Model.Email)]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var passwordError = ViewData.ModelState[nameof(Model.Password)]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var formError = ViewData.ModelState[string.Empty]?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign In | ROKA Employee Leave &amp; Overtime Management System</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/login.css" asp-append-version="true" />
+</head>
+<body id="login-body">
+
+    <div id="login-page" class="login-page" data-testid="login-page">
+
+        <main id="login-card" class="login-card" data-testid="login-card">
+
+            <header id="login-header" class="login-header">
+                <img id="login-logo" class="login-logo" data-testid="login-logo"
+                     src="~/images/logo/roka_logo.png"
+                     alt="ROKA Employee Leave and Overtime Management System" />
+                <h1 id="login-title" class="login-title" data-testid="login-title">Sign In</h1>
+            </header>
+
+            <form id="login-form" class="login-form" data-testid="login-form"
+                  asp-controller="Account" asp-action="Login" method="post" novalidate>
+
+                <!-- Form-level error (wrong credentials, server error, etc.) -->
+                <p id="login-form-error" class="login-form-error" data-testid="login-form-error"
+                   role="alert" hidden="@(formError == null)">@formError</p>
+
+                <!-- Email -->
+                <div id="login-email-field" class="login-field" data-testid="login-email-field">
+                    <div class="login-input-wrap">
+                        <img id="login-email-icon" class="login-input-icon" data-testid="login-email-icon"
+                             src="~/images/icons/Mail.svg" alt="" aria-hidden="true" />
+                        <input asp-for="Email"
+                               id="login-email-input"
+                               class="login-input"
+                               data-testid="login-email-input"
+                               type="email"
+                               placeholder="Email"
+                               autocomplete="username"
+                               aria-label="Email"
+                               aria-describedby="login-email-error"
+                               aria-invalid="@(emailError != null ? "true" : null)"
+                               required />
+                    </div>
+                    <p id="login-email-error" class="login-field-error" data-testid="login-email-error"
+                       role="alert" hidden="@(emailError == null)">@emailError</p>
+                </div>
+
+                <!-- Password -->
+                <div id="login-password-field" class="login-field" data-testid="login-password-field">
+                    <div class="login-input-wrap">
+                        <img id="login-password-icon" class="login-input-icon" data-testid="login-password-icon"
+                             src="~/images/icons/Lock.svg" alt="" aria-hidden="true" />
+                        <input asp-for="Password"
+                               id="login-password-input"
+                               class="login-input login-input--has-action"
+                               data-testid="login-password-input"
+                               type="password"
+                               placeholder="Password"
+                               autocomplete="current-password"
+                               aria-label="Password"
+                               aria-describedby="login-password-error"
+                               aria-invalid="@(passwordError != null ? "true" : null)"
+                               required />
+                        <button id="login-password-toggle"
+                                class="login-password-toggle"
+                                data-testid="login-password-toggle"
+                                data-icon-hide="@Url.Content("~/images/icons/Hide.svg")"
+                                data-icon-show="@Url.Content("~/images/icons/Show.svg")"
+                                type="button"
+                                aria-label="Show password"
+                                aria-pressed="false"
+                                aria-controls="login-password-input">
+                            <img id="login-password-toggle-icon" data-testid="login-password-toggle-icon"
+                                 src="~/images/icons/Hide.svg" alt="" aria-hidden="true" />
+                        </button>
+                    </div>
+                    <p id="login-password-error" class="login-field-error" data-testid="login-password-error"
+                       role="alert" hidden="@(passwordError == null)">@passwordError</p>
+                </div>
+
+                <!-- Options row -->
+                <div id="login-options" class="login-options">
+                    <label id="login-remember-label" class="login-remember" for="login-remember-checkbox">
+                        <input asp-for="RememberMe"
+                               id="login-remember-checkbox"
+                               class="login-remember-checkbox"
+                               data-testid="login-remember-checkbox" />
+                        <span id="login-remember-text" data-testid="login-remember-text">Remember me</span>
+                    </label>
+                    <a id="login-forgot-link" class="login-link login-link--strong" data-testid="login-forgot-link"
+                       asp-controller="Account" asp-action="ForgotPassword">Forgot Password?</a>
+                </div>
+
+                <button id="login-submit-button" class="login-submit" data-testid="login-submit-button" type="submit">
+                    LOG IN
+                </button>
+
+                <p id="login-register-hint" class="login-register-hint" data-testid="login-register-hint">
+                    <span class="login-register-hint__lead">Don’t have an account?</span>
+                    Contact your HR administrator to get registered.
+                </p>
+            </form>
+        </main>
+
+        <footer id="login-footer" class="login-footer" data-testid="login-footer">
+            <p id="login-legal-text" data-testid="login-legal-text">
+                By signing up, you agree to our
+                <a id="login-terms-link" data-testid="login-terms-link" href="#">Terms of Use</a>
+                and acknowledge you’ve read our
+                <a id="login-privacy-link" data-testid="login-privacy-link" href="#">Privacy Policy</a>
+            </p>
+            <p id="login-recaptcha-text" data-testid="login-recaptcha-text">
+                This site protected by reCAPTCHA Enterprise. Google’s
+                <a id="login-recaptcha-privacy-link" data-testid="login-recaptcha-privacy-link"
+                   href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+                and
+                <a id="login-recaptcha-terms-link" data-testid="login-recaptcha-terms-link"
+                   href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer">Terms of Service</a>
+                apply.
+            </p>
+        </footer>
+
+    </div>
+
+    <script src="~/js/login.js" asp-append-version="true"></script>
+</body>
+</html>
