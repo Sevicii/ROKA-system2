@@ -3,9 +3,9 @@
    Place at: wwwroot/js/dashboard.js
    - Profile menu (open / close / Esc / click outside)
    - Leave balance breakdown
-   - Row action: View (details + tracker)
-   Saved requests are read-only, so there is no edit or delete:
-   a correction is submitted as a new request.
+   - Row actions: View (details + tracker), Edit, Delete
+   Edit and Delete work only while a request is Pending; the
+   server and database check this again.
    Every element is looked up by the same id used in the views.
    ========================================================= */
 (function () {
@@ -99,9 +99,83 @@
     /* =========================================================
        Row actions (only on pages that have the requests table)
        ========================================================= */
+    var section = byId("dash-recent");
     var tbody = byId("dash-table-body");
     var viewDialog = byId("dash-view-dialog");
-    if (!tbody || !viewDialog) return;
+    var editDialog = byId("dash-edit-dialog");
+    var deleteDialog = byId("dash-delete-dialog");
+    var toastEl = byId("dash-toast");
+    if (!section || !tbody || !viewDialog || !editDialog || !deleteDialog) return;
+
+    var UPDATE_URL = section.getAttribute("data-update-url");
+    var DELETE_URL = section.getAttribute("data-delete-url");
+    var TOAST_KEY = "roka-dash-toast";
+    var currentRow = null;
+
+    /* ---------- helpers ---------- */
+    function token() {
+        var input = document.querySelector('input[name="__RequestVerificationToken"]');
+        return input ? input.value : "";
+    }
+
+    function post(url, data) {
+        return fetch(url, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "RequestVerificationToken": token()
+            },
+            body: new URLSearchParams(data).toString()
+        }).then(function (response) {
+            return response.json().catch(function () { return {}; }).then(function (json) {
+                if (!response.ok) {
+                    var error = new Error(json.message || "Something went wrong. Please try again.");
+                    error.status = response.status;
+                    throw error;
+                }
+                return json;
+            });
+        });
+    }
+
+    var toastTimer = null;
+    function toast(message, isError) {
+        if (!toastEl || !message) return;
+        toastEl.textContent = message;
+        toastEl.classList.toggle("dash-toast--error", !!isError);
+        toastEl.hidden = false;
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(function () { toastEl.hidden = true; }, 3500);
+    }
+
+    // Balances, cards and the table are all calculated by the server, so after a
+    // change the page reloads and shows the message afterwards.
+    function reloadWithToast(message, isError) {
+        try { window.sessionStorage.setItem(TOAST_KEY, JSON.stringify({ message: message, error: !!isError })); } catch (e) { /* storage blocked */ }
+        window.location.reload();
+    }
+
+    (function showPendingToast() {
+        try {
+            var saved = window.sessionStorage.getItem(TOAST_KEY);
+            if (!saved) return;
+            window.sessionStorage.removeItem(TOAST_KEY);
+            var parsed = JSON.parse(saved);
+            toast(parsed.message, parsed.error);
+        } catch (e) { /* storage blocked */ }
+    })();
+
+    // 404 / 409: the request is gone or was reviewed meanwhile; reload to show its real state.
+    function handleChangeError(error, dialog, showInline) {
+        if (error.status === 404 || error.status === 409) {
+            dialog.close();
+            reloadWithToast(error.message, true);
+            return;
+        }
+        if (showInline) showInline(error.message);
+        else { dialog.close(); toast(error.message, true); }
+    }
 
     function statusPill(status) {
         var span = document.createElement("span");
@@ -120,12 +194,18 @@
             submitted: row.getAttribute("data-submitted"),
             reviewer: row.getAttribute("data-reviewer"),
             reviewed: row.getAttribute("data-reviewed"),
-            remarks: row.getAttribute("data-remarks")
+            remarks: row.getAttribute("data-remarks"),
+            leaveType: row.getAttribute("data-leave-type"),
+            leaveTypeId: row.getAttribute("data-leave-type-id"),
+            start: row.getAttribute("data-start"),
+            end: row.getAttribute("data-end")
         };
     }
 
-    viewDialog.addEventListener("click", function (event) {
-        if (event.target === viewDialog || event.target.closest("[data-dialog-close]")) viewDialog.close();
+    [viewDialog, editDialog, deleteDialog].forEach(function (dialog) {
+        dialog.addEventListener("click", function (event) {
+            if (event.target === dialog || event.target.closest("[data-dialog-close]")) dialog.close();
+        });
     });
 
     /* ---------- tracker ---------- */
@@ -199,11 +279,152 @@
         viewDialog.showModal();
     }
 
+    /* ---------- Edit (Pending only) ---------- */
+    var editForm = byId("dash-edit-form");
+    var editError = byId("dash-edit-error");
+    var editSave = byId("dash-edit-save");
+    var editReason = byId("dash-edit-reason");
+    var leaveFields = byId("dash-edit-leave-fields");
+    var timeFields = byId("dash-edit-time-fields");
+    var leaveTypeSelect = byId("dash-edit-leave-type");
+    var startDate = byId("dash-edit-start-date");
+    var endDate = byId("dash-edit-end-date");
+    var startAt = byId("dash-edit-start-at");
+    var endAt = byId("dash-edit-end-at");
+
+    function setEditError(message, field) {
+        editError.textContent = message || "";
+        editError.hidden = !message;
+        editForm.querySelectorAll("[aria-invalid]").forEach(function (el) { el.removeAttribute("aria-invalid"); });
+        if (message && field) {
+            field.setAttribute("aria-invalid", "true");
+            field.focus();
+        }
+    }
+
+    // Keep the request's current leave type selectable even if it is no longer active.
+    function selectLeaveType(id, name) {
+        leaveTypeSelect.querySelectorAll("option[data-inactive]").forEach(function (o) { o.remove(); });
+        if (id && !leaveTypeSelect.querySelector('option[value="' + id + '"]')) {
+            var option = document.createElement("option");
+            option.value = id;
+            option.textContent = name || "Current leave type";
+            option.setAttribute("data-inactive", "");
+            leaveTypeSelect.insertBefore(option, leaveTypeSelect.firstChild);
+        }
+        leaveTypeSelect.value = id || "";
+    }
+
+    function openEdit(row) {
+        var d = rowData(row);
+        var isLeave = d.type === "Leave";
+
+        byId("dash-edit-summary").textContent = d.id + " · " + d.type + " · Pending";
+        leaveFields.hidden = !isLeave;
+        timeFields.hidden = isLeave;
+
+        if (isLeave) {
+            selectLeaveType(d.leaveTypeId, d.leaveType);
+            startDate.value = d.start;
+            endDate.value = d.end;
+        } else {
+            startAt.value = d.start;
+            endAt.value = d.end;
+        }
+        editReason.value = d.reason || "";
+        setEditError("");
+        editDialog.showModal();
+        (isLeave ? leaveTypeSelect : startAt).focus();
+    }
+
+    function editData() {
+        var data = { requestId: currentRow.getAttribute("data-request-id"), reason: editReason.value.trim() };
+        if (!leaveFields.hidden) {
+            data.leaveTypeId = leaveTypeSelect.value;
+            data.startDate = startDate.value;
+            data.endDate = endDate.value;
+        } else {
+            data.startAt = startAt.value;
+            data.endAt = endAt.value;
+        }
+        return data;
+    }
+
+    // Quick checks for a friendly message; the server checks everything again.
+    function validateEdit(data) {
+        if (!leaveFields.hidden) {
+            if (!data.leaveTypeId) return ["Choose a leave type.", leaveTypeSelect];
+            if (!data.startDate) return ["Enter a start date.", startDate];
+            if (!data.endDate) return ["Enter an end date.", endDate];
+            if (data.endDate < data.startDate) return ["The end date cannot be before the start date.", endDate];
+            if (data.endDate.slice(0, 4) !== data.startDate.slice(0, 4))
+                return ["An edited leave request must stay within one calendar year.", endDate];
+        } else {
+            if (!data.startAt) return ["Enter a start date and time.", startAt];
+            if (!data.endAt) return ["Enter an end date and time.", endAt];
+            if (data.endAt <= data.startAt) return ["The end time must be after the start time.", endAt];
+        }
+        if (!data.reason) return ["Reason is required.", editReason];
+        return null;
+    }
+
+    editForm.addEventListener("input", function () { if (!editError.hidden) setEditError(""); });
+
+    editForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var data = editData();
+        var problem = validateEdit(data);
+        if (problem) { setEditError(problem[0], problem[1]); return; }
+
+        editSave.disabled = true;
+        post(UPDATE_URL, data)
+            .then(function (result) {
+                editDialog.close();
+                reloadWithToast(result.message || "Request " + data.requestId + " updated.");
+            })
+            .catch(function (error) {
+                handleChangeError(error, editDialog, function (message) { setEditError(message); });
+            })
+            .then(function () { editSave.disabled = false; });
+    });
+
+    /* ---------- Delete (Pending only) ---------- */
+    var deleteConfirm = byId("dash-delete-confirm");
+
+    function openDelete(row) {
+        var d = rowData(row);
+        byId("dash-delete-text").textContent =
+            d.id + " (" + d.type + ", " + d.date + ") will be permanently removed. This can't be undone.";
+        deleteDialog.showModal();
+    }
+
+    deleteConfirm.addEventListener("click", function () {
+        var id = currentRow.getAttribute("data-request-id");
+        deleteConfirm.disabled = true;
+
+        post(DELETE_URL, { requestId: id })
+            .then(function (result) {
+                deleteDialog.close();
+                currentRow.classList.add("dash-row--removing");
+                reloadWithToast(result.message || "Request " + id + " deleted.");
+            })
+            .catch(function (error) { handleChangeError(error, deleteDialog); })
+            .then(function () { deleteConfirm.disabled = false; });
+    });
+
+    /* ---------- row buttons ---------- */
     tbody.addEventListener("click", function (event) {
-        var button = event.target.closest("[data-action='view']");
-        if (!button) return;
+        var button = event.target.closest("[data-action]");
+        if (!button || button.disabled) return;
 
         var row = button.closest("tr[data-request-id]");
-        if (row) openView(row);
+        if (!row) return;
+        currentRow = row;
+
+        var action = button.getAttribute("data-action");
+        if (action === "view") openView(row);
+        else if (row.getAttribute("data-status") !== "Pending") return;
+        else if (action === "edit") openEdit(row);
+        else if (action === "delete") openDelete(row);
     });
 })();

@@ -1,5 +1,6 @@
 ﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using ROKA_Employee_Management.Models;
 using ROKA_Employee_Management.Services;
 
 namespace ROKA_Employee_Management.Controllers
@@ -8,12 +9,15 @@ namespace ROKA_Employee_Management.Controllers
     public class DashboardController : Controller
     {
         private readonly IDashboardService _dashboard;
+        private readonly IMyRequestService _myRequests;
         private readonly IConfiguration _config;
         private readonly IWebHostEnvironment _env;
 
-        public DashboardController(IDashboardService dashboard, IConfiguration config, IWebHostEnvironment env)
+        public DashboardController(IDashboardService dashboard, IMyRequestService myRequests,
+            IConfiguration config, IWebHostEnvironment env)
         {
             _dashboard = dashboard;
+            _myRequests = myRequests;
             _config = config;
             _env = env;
         }
@@ -32,10 +36,42 @@ namespace ROKA_Employee_Management.Controllers
             return View("Dashboard", model);
         }
 
-        // Saved requests are read-only (workflow pages 2 and 9): there are no
-        // edit or delete endpoints. A correction is a new request.
+        // A requester may edit or delete their own request only while it is
+        // Pending (workflow page 2). Approved and Rejected requests are read-only.
+
+        // POST: /Dashboard/UpdateRequest   (called by dashboard.js)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateRequest(RequestEditInput input)
+        {
+            if (!TryGetEmployeeId(out var employeeId)) return Unauthorized();
+
+            return ToResponse(await _myRequests.EditAsync(employeeId, input));
+        }
+
+        // POST: /Dashboard/DeleteRequest   (called by dashboard.js)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteRequest(string requestId)
+        {
+            if (!TryGetEmployeeId(out var employeeId)) return Unauthorized();
+
+            return ToResponse(await _myRequests.DeleteAsync(employeeId, requestId));
+        }
 
         // ------------------------------------------------------------------
+
+        private IActionResult ToResponse(ChangeResult result)
+        {
+            var body = new { message = result.Message };
+            return result.Outcome switch
+            {
+                ChangeOutcome.Success => Json(body),
+                ChangeOutcome.NotFound => NotFound(body),
+                ChangeOutcome.Conflict => Conflict(body),
+                _ => BadRequest(body)
+            };
+        }
 
         /// <summary>
         /// Who is signed in? Once AccountController signs users in with cookie authentication,

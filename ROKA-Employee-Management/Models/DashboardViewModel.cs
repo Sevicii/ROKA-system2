@@ -58,6 +58,20 @@
         public string? ReviewedBy { get; set; }      // name of the reviewer who approved / rejected
         public string? ReviewRemarks { get; set; }   // reviewer's note (required for a rejection)
         public string? ReviewedOn { get; set; }
+
+        // Used by the Edit popup. Leave: yyyy-MM-dd. Overtime / Undertime: yyyy-MM-ddTHH:mm.
+        public int? LeaveTypeId { get; set; }
+        public string StartValue { get; set; } = string.Empty;
+        public string EndValue { get; set; } = string.Empty;
+
+        /// <summary>Only a Pending request can be edited or deleted by its requester.</summary>
+        public bool CanChange => Status == RequestStatus.Pending;
+    }
+
+    public class LeaveTypeOption
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
     }
 
     public class DashboardViewModel
@@ -68,9 +82,12 @@
 
         /// <summary>
         /// Every request in the period being tracked (this year), NEWEST FIRST.
-        /// Saved requests are read-only: a correction is a new request.
+        /// Pending requests can be edited or deleted; reviewed ones are read-only.
         /// </summary>
         public List<RecentRequestItem> Requests { get; set; } = new();
+
+        /// <summary>Active leave types, for the Edit popup.</summary>
+        public List<LeaveTypeOption> LeaveTypes { get; set; } = new();
 
         /// <summary>This year's balance per leave type.</summary>
         public List<LeaveBalanceItem> LeaveBalances { get; set; } = new();

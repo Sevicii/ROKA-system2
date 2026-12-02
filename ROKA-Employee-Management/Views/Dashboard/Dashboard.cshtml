@@ -20,6 +20,9 @@
     };
 }
 
+@* Anti-forgery token read by dashboard.js for the edit / delete calls *@
+@Html.AntiForgeryToken()
+
 <main id="dash-content" class="dash-content">
 
     <!-- ========== Stat cards ========== -->
@@ -91,7 +94,9 @@
     </section>
 
     <!-- ========== Recent requests ========== -->
-    <section id="dash-recent" class="dash-panel dash-panel--table" data-testid="dash-recent" aria-labelledby="dash-recent-title">
+    <section id="dash-recent" class="dash-panel dash-panel--table" data-testid="dash-recent" aria-labelledby="dash-recent-title"
+             data-update-url="@Url.Action("UpdateRequest", "Dashboard")"
+             data-delete-url="@Url.Action("DeleteRequest", "Dashboard")">
         <div class="dash-panel-head">
             <h2 id="dash-recent-title" class="dash-panel-title">Recent Requests</h2>
             <a id="dash-new-request" class="dash-button" data-testid="dash-new-request" href="#">
@@ -133,6 +138,9 @@
                             data-reviewed="@r.ReviewedOn"
                             data-remarks="@r.ReviewRemarks"
                             data-leave-type="@r.LeaveType"
+                            data-leave-type-id="@r.LeaveTypeId"
+                            data-start="@r.StartValue"
+                            data-end="@r.EndValue"
                             data-days="@(r.Days.HasValue ? D(r.Days.Value) : "")">
                             <td>@r.RequestId</td>
                             <td>@r.Type</td>
@@ -140,11 +148,22 @@
                             <td class="dash-cell-reason">@r.Reason</td>
                             <td><span class="@StatusClass(r.Status)">@r.Status</span></td>
                             <td class="dash-col-action">
-                                @* Saved requests are read-only; a correction is a new request. *@
+                                @* Only a Pending request can be edited or deleted by its requester. *@
+                                @{ var lockedHint = "Only pending requests can be edited or deleted"; }
                                 <div class="dash-actions">
                                     <button type="button" class="dash-action" data-action="view"
                                             aria-label="View @r.RequestId" title="View" data-testid="dash-view-@key">
                                         <img src="~/images/icons/View_request.svg" alt="" aria-hidden="true" />
+                                    </button>
+                                    <button type="button" class="dash-action" data-action="edit"
+                                            aria-label="Edit @r.RequestId" data-testid="dash-edit-@key"
+                                            title="@(r.CanChange ? "Edit" : lockedHint)" disabled="@(!r.CanChange)">
+                                        <img src="~/images/icons/edit_request.svg" alt="" aria-hidden="true" />
+                                    </button>
+                                    <button type="button" class="dash-action" data-action="delete"
+                                            aria-label="Delete @r.RequestId" data-testid="dash-delete-@key"
+                                            title="@(r.CanChange ? "Delete" : lockedHint)" disabled="@(!r.CanChange)">
+                                        <img src="~/images/icons/Delete_request.svg" alt="" aria-hidden="true" />
                                     </button>
                                 </div>
                             </td>
@@ -215,3 +234,77 @@
         </footer>
     </div>
 </dialog>
+
+<!-- ========== Edit popup (Pending requests only) ========== -->
+<dialog id="dash-edit-dialog" class="dash-dialog" data-testid="dash-edit-dialog" aria-labelledby="dash-edit-title">
+    <form id="dash-edit-form" class="dash-dialog-card" novalidate>
+        <header class="dash-dialog-head">
+            <h2 id="dash-edit-title" class="dash-dialog-title">Edit request</h2>
+            <button type="button" class="dash-dialog-close" data-dialog-close aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </button>
+        </header>
+
+        <p id="dash-edit-summary" class="dash-dialog-summary"></p>
+
+        <div id="dash-edit-leave-fields" hidden>
+            <label for="dash-edit-leave-type" class="dash-label">Leave type</label>
+            <select id="dash-edit-leave-type" class="dash-input" data-testid="dash-edit-leave-type">
+                @foreach (var t in Model.LeaveTypes)
+                {
+                    <option value="@t.Id">@t.Name</option>
+                }
+            </select>
+
+            <div class="dash-edit-grid">
+                <div>
+                    <label for="dash-edit-start-date" class="dash-label">Start date</label>
+                    <input id="dash-edit-start-date" class="dash-input" data-testid="dash-edit-start-date" type="date" />
+                </div>
+                <div>
+                    <label for="dash-edit-end-date" class="dash-label">End date</label>
+                    <input id="dash-edit-end-date" class="dash-input" data-testid="dash-edit-end-date" type="date" />
+                </div>
+            </div>
+        </div>
+
+        <div id="dash-edit-time-fields" hidden>
+            <div class="dash-edit-grid">
+                <div>
+                    <label for="dash-edit-start-at" class="dash-label">Start</label>
+                    <input id="dash-edit-start-at" class="dash-input" data-testid="dash-edit-start-at" type="datetime-local" step="60" />
+                </div>
+                <div>
+                    <label for="dash-edit-end-at" class="dash-label">End</label>
+                    <input id="dash-edit-end-at" class="dash-input" data-testid="dash-edit-end-at" type="datetime-local" step="60" />
+                </div>
+            </div>
+        </div>
+
+        <label for="dash-edit-reason" class="dash-label">Reason</label>
+        <textarea id="dash-edit-reason" class="dash-textarea" data-testid="dash-edit-reason"
+                  rows="4" maxlength="@ROKA_Employee_Management.Services.MyRequestService.MaxReasonLength"></textarea>
+        <p id="dash-edit-error" class="dash-field-error" data-testid="dash-edit-error" role="alert" hidden></p>
+
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-dialog-close>Cancel</button>
+            <button id="dash-edit-save" type="submit" class="dash-button" data-testid="dash-edit-save">Save changes</button>
+        </footer>
+    </form>
+</dialog>
+
+<!-- ========== Delete confirmation (Pending requests only) ========== -->
+<dialog id="dash-delete-dialog" class="dash-dialog dash-dialog--small" data-testid="dash-delete-dialog" aria-labelledby="dash-delete-title">
+    <div class="dash-dialog-card">
+        <h2 id="dash-delete-title" class="dash-dialog-title">Delete this request?</h2>
+        <p id="dash-delete-text" class="dash-dialog-summary"></p>
+
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-dialog-close>Cancel</button>
+            <button id="dash-delete-confirm" type="button" class="dash-button dash-button--danger" data-testid="dash-delete-confirm">Delete request</button>
+        </footer>
+    </div>
+</dialog>
+
+<!-- ========== Toast ========== -->
+<div id="dash-toast" class="dash-toast" data-testid="dash-toast" role="status" aria-live="polite" hidden></div>

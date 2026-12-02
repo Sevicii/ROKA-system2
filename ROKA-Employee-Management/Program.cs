@@ -20,6 +20,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseMySQL(connectionString, mysql => mysql.EnableRetryOnFailure()));
 
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<IMyRequestService, MyRequestService>();
 
 var app = builder.Build();
 

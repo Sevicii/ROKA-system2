@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using ROKA_Employee_Management.Data;
 using ROKA_Employee_Management.Models;
@@ -11,9 +12,8 @@ namespace ROKA_Employee_Management.Services
     }
 
     /// <summary>
-    /// Builds the personal dashboard ("My requests"). Read-only: the workflow
-    /// does not allow editing or deleting a saved request; a correction is a
-    /// new request and cancellation needs its own workflow.
+    /// Builds the personal dashboard ("My requests"). Editing and deleting a
+    /// Pending request is done by <see cref="MyRequestService"/>.
     /// </summary>
     public class DashboardService : IDashboardService
     {
@@ -59,6 +59,14 @@ namespace ROKA_Employee_Management.Services
                     .ToListAsync())
                 .ToDictionary(e => e.EmployeeId, e => $"{e.FirstName} {e.LastName}");
 
+            // For the Edit popup. Names are unique, so they map the view's leave_type_name back to an id.
+            var leaveTypes = await _db.LeaveTypes
+                .AsNoTracking()
+                .OrderBy(t => t.LeaveTypeName)
+                .Select(t => new { t.LeaveTypeId, t.LeaveTypeName, t.IsActive })
+                .ToListAsync();
+            var leaveTypeIds = leaveTypes.ToDictionary(t => t.LeaveTypeName, t => t.LeaveTypeId);
+
             return new DashboardViewModel
             {
                 EmployeeName = $"{employee.FirstName} {employee.LastName}",
@@ -70,9 +78,20 @@ namespace ROKA_Employee_Management.Services
                     Used = b.ApprovedDays,
                     PendingDays = b.PendingDays
                 }).ToList(),
+                LeaveTypes = leaveTypes
+                    .Where(t => t.IsActive)
+                    .Select(t => new LeaveTypeOption { Id = t.LeaveTypeId, Name = t.LeaveTypeName })
+                    .ToList(),
                 Requests = requests.Select(r => new RecentRequestItem
                 {
-                    RequestId = FormatRequestId(r),
+                    RequestId = RequestKeys.Format(r.RequestType, r.RequestId),
+                    LeaveTypeId = r.LeaveTypeName != null && leaveTypeIds.TryGetValue(r.LeaveTypeName, out var typeId) ? typeId : null,
+                    StartValue = r.RequestType == RequestTypes.Leave
+                        ? r.StartAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                        : r.StartAt.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
+                    EndValue = r.RequestType == RequestTypes.Leave
+                        ? r.EndAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                        : r.EndAt.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
                     Type = r.RequestType,
                     DateAndDuration = FormatDateAndDuration(r),
                     Reason = r.Reason,
@@ -86,18 +105,6 @@ namespace ROKA_Employee_Management.Services
                     ReviewRemarks = r.ReviewRemarks
                 }).ToList()
             };
-        }
-
-        /// <summary>Ids come from three tables, so the prefix keeps them unique: #LV-001, #OT-001, #UT-001.</summary>
-        private static string FormatRequestId(RequestOverview r)
-        {
-            var prefix = r.RequestType switch
-            {
-                RequestTypes.Leave => "LV",
-                RequestTypes.Overtime => "OT",
-                _ => "UT"
-            };
-            return $"#{prefix}-{r.RequestId:D3}";
         }
 
         private static string FormatDateAndDuration(RequestOverview r)

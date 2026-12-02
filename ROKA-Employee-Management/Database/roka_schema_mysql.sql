@@ -17,8 +17,15 @@
 --       approvals lock request -> balance and credit edits lock only the
 --       balance row. No path locks balance -> requests, which removes the
 --       approval/credit-edit deadlock.
---   R3  Submitted requests are read-only: requester-entered fields cannot be
---       edited even while Pending. Requests cannot be deleted.
+--   R3  While a request is Pending its requester may edit the details (leave
+--       type, dates or times, reason) or delete it. Approved and Rejected
+--       requests are read-only and cannot be deleted. An edit cannot also
+--       change the review fields, and the requester, submission time, wage
+--       snapshot and year-end segment link never change. Linked year-end
+--       segments keep their joining dates and leave type; delete the later
+--       segment first. The database cannot see who is signed in: the
+--       application must check the actor is the requester and write the
+--       audit event (upgrade script: upgrade_001_pending_edit_delete.sql).
 --   R4  Reviewer rules enforced on assignment and decision: Active employee and
 --       account, review_available, Manager/Admin/Super Admin role, Manager only
 --       for Employee requesters in direct-report or team-fallback scope,
@@ -447,6 +454,22 @@ BEGIN
     END IF;
 END$$
 
+-- R3: shared checks for a requester editing their request's details.
+-- p_review_unchanged is TRUE when status, assignment and review columns are
+-- the same in OLD and NEW.
+CREATE PROCEDURE sp_assert_pending_edit(IN p_old_status VARCHAR(10), IN p_review_unchanged BOOLEAN)
+    NO SQL
+BEGIN
+    IF p_old_status <> 'Pending' THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Only Pending requests can be edited. Approved and Rejected requests are read-only.';
+    END IF;
+    IF NOT p_review_unchanged THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Edit the request details and record a review assignment or decision in separate updates.';
+    END IF;
+END$$
+
 -- R3/R4: shared checks for a Pending request being assigned or decided.
 CREATE PROCEDURE sp_assert_review_update(
     IN p_requester_id INT,
@@ -654,35 +677,75 @@ BEGIN
     END IF;
 END$$
 
--- Leave requests: read-only details, reviewer rules, credit check (R2-R4).
+-- Leave requests: Pending edits, reviewer rules, credit check (R2-R4).
 CREATE TRIGGER trg_leave_requests_bu BEFORE UPDATE ON leave_requests
 FOR EACH ROW
 BEGIN
     DECLARE v_old_days INT DEFAULT 0;
     DECLARE v_new_days INT DEFAULT 0;
+    DECLARE v_type_active BOOLEAN DEFAULT FALSE;
 
     IF COALESCE(@roka_controlled_setup, 0) <> 1 THEN
         IF NOT (NEW.leave_request_id <=> OLD.leave_request_id
                 AND NEW.employee_id <=> OLD.employee_id
-                AND NEW.leave_type_id <=> OLD.leave_type_id
+                AND NEW.wage_per_day_applied <=> OLD.wage_per_day_applied
+                AND NEW.submitted_at <=> OLD.submitted_at
+                AND NEW.continues_leave_request_id <=> OLD.continues_leave_request_id) THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'The requester, submission time, wage snapshot and year-end segment link cannot be changed.';
+        END IF;
+
+        IF NOT (NEW.leave_type_id <=> OLD.leave_type_id
                 AND NEW.balance_year <=> OLD.balance_year
                 AND NEW.start_date <=> OLD.start_date
                 AND NEW.end_date <=> OLD.end_date
-                AND NEW.wage_per_day_applied <=> OLD.wage_per_day_applied
-                AND NEW.submitted_at <=> OLD.submitted_at
-                AND NEW.continues_leave_request_id <=> OLD.continues_leave_request_id
                 AND CAST(NEW.reason AS BINARY) <=> CAST(OLD.reason AS BINARY)) THEN
-            SIGNAL SQLSTATE '45000'
-                SET MESSAGE_TEXT = 'Submitted request details cannot be edited. Submit a new request instead.';
-        END IF;
+            -- R3: the requester edits a Pending request.
+            CALL sp_assert_pending_edit(OLD.status,
+                NEW.status <=> OLD.status
+                AND NEW.assigned_reviewer_id <=> OLD.assigned_reviewer_id
+                AND NEW.reviewed_by <=> OLD.reviewed_by
+                AND NEW.reviewed_at <=> OLD.reviewed_at
+                AND CAST(NEW.review_remarks AS BINARY) <=> CAST(OLD.review_remarks AS BINARY));
+            CALL sp_assert_requester_active(NEW.employee_id);
 
-        CALL sp_assert_review_update(NEW.employee_id, OLD.status, NEW.status,
-                                     OLD.assigned_reviewer_id, NEW.assigned_reviewer_id,
-                                     NEW.reviewed_by);
+            IF NOT (NEW.leave_type_id <=> OLD.leave_type_id) THEN
+                SELECT is_active INTO v_type_active FROM leave_types WHERE leave_type_id = NEW.leave_type_id;
+                IF NOT v_type_active THEN
+                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This leave type is not active.';
+                END IF;
+            END IF;
+
+            IF NOT EXISTS (SELECT 1 FROM employee_leave_balances
+                            WHERE employee_id = NEW.employee_id
+                              AND leave_type_id = NEW.leave_type_id
+                              AND balance_year = NEW.balance_year) THEN
+                SIGNAL SQLSTATE '45000'
+                    SET MESSAGE_TEXT = 'No leave balance exists for this leave type and year.';
+            END IF;
+
+            -- Keep year-end segments joined (R1).
+            IF OLD.continues_leave_request_id IS NOT NULL
+               AND NOT (NEW.leave_type_id <=> OLD.leave_type_id AND NEW.start_date <=> OLD.start_date) THEN
+                SIGNAL SQLSTATE '45000'
+                    SET MESSAGE_TEXT = 'This request continues a leave from the previous year, so its leave type and start date cannot be changed.';
+            END IF;
+            IF NOT (NEW.leave_type_id <=> OLD.leave_type_id AND NEW.end_date <=> OLD.end_date)
+               AND EXISTS (SELECT 1 FROM leave_requests
+                            WHERE continues_leave_request_id = OLD.leave_request_id) THEN
+                SIGNAL SQLSTATE '45000'
+                    SET MESSAGE_TEXT = 'This request continues into the next year, so its leave type and end date cannot be changed.';
+            END IF;
+        ELSE
+            CALL sp_assert_review_update(NEW.employee_id, OLD.status, NEW.status,
+                                         OLD.assigned_reviewer_id, NEW.assigned_reviewer_id,
+                                         NEW.reviewed_by);
+        END IF;
     END IF;
 
     -- Keep approved_days in step. Outside controlled setup this only ever
-    -- runs for Pending -> Approved, because details and final rows are locked.
+    -- runs for Pending -> Approved: edits need Pending before and after, and
+    -- final rows are locked.
     IF OLD.status = 'Approved' THEN
         SET v_old_days = DATEDIFF(OLD.end_date, OLD.start_date) + 1;
     END IF;
@@ -705,8 +768,15 @@ CREATE TRIGGER trg_leave_requests_bd BEFORE DELETE ON leave_requests
 FOR EACH ROW
 BEGIN
     IF COALESCE(@roka_controlled_setup, 0) <> 1 THEN
-        SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Leave requests are retained and cannot be deleted.';
+        IF OLD.status <> 'Pending' THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'Only Pending requests can be deleted. Approved and Rejected requests are retained.';
+        END IF;
+        IF EXISTS (SELECT 1 FROM leave_requests
+                    WHERE continues_leave_request_id = OLD.leave_request_id) THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'Delete the next-year continuation of this leave request first.';
+        END IF;
     END IF;
     IF OLD.status = 'Approved' THEN
         CALL sp_apply_approved_days(OLD.employee_id, OLD.leave_type_id, OLD.balance_year,
@@ -735,25 +805,36 @@ BEGIN
     IF COALESCE(@roka_controlled_setup, 0) <> 1 THEN
         IF NOT (NEW.overtime_request_id <=> OLD.overtime_request_id
                 AND NEW.employee_id <=> OLD.employee_id
-                AND NEW.start_at <=> OLD.start_at
-                AND NEW.end_at <=> OLD.end_at
-                AND NEW.submitted_at <=> OLD.submitted_at
-                AND CAST(NEW.reason AS BINARY) <=> CAST(OLD.reason AS BINARY)) THEN
+                AND NEW.submitted_at <=> OLD.submitted_at) THEN
             SIGNAL SQLSTATE '45000'
-                SET MESSAGE_TEXT = 'Submitted request details cannot be edited. Submit a new request instead.';
+                SET MESSAGE_TEXT = 'The requester and submission time cannot be changed.';
         END IF;
-        CALL sp_assert_review_update(NEW.employee_id, OLD.status, NEW.status,
-                                     OLD.assigned_reviewer_id, NEW.assigned_reviewer_id,
-                                     NEW.reviewed_by);
+
+        IF NOT (NEW.start_at <=> OLD.start_at
+                AND NEW.end_at <=> OLD.end_at
+                AND CAST(NEW.reason AS BINARY) <=> CAST(OLD.reason AS BINARY)) THEN
+            -- R3: the requester edits a Pending request.
+            CALL sp_assert_pending_edit(OLD.status,
+                NEW.status <=> OLD.status
+                AND NEW.assigned_reviewer_id <=> OLD.assigned_reviewer_id
+                AND NEW.reviewed_by <=> OLD.reviewed_by
+                AND NEW.reviewed_at <=> OLD.reviewed_at
+                AND CAST(NEW.review_remarks AS BINARY) <=> CAST(OLD.review_remarks AS BINARY));
+            CALL sp_assert_requester_active(NEW.employee_id);
+        ELSE
+            CALL sp_assert_review_update(NEW.employee_id, OLD.status, NEW.status,
+                                         OLD.assigned_reviewer_id, NEW.assigned_reviewer_id,
+                                         NEW.reviewed_by);
+        END IF;
     END IF;
 END$$
 
 CREATE TRIGGER trg_overtime_requests_bd BEFORE DELETE ON overtime_requests
 FOR EACH ROW
 BEGIN
-    IF COALESCE(@roka_controlled_setup, 0) <> 1 THEN
+    IF COALESCE(@roka_controlled_setup, 0) <> 1 AND OLD.status <> 'Pending' THEN
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Overtime requests are retained and cannot be deleted.';
+            SET MESSAGE_TEXT = 'Only Pending requests can be deleted. Approved and Rejected requests are retained.';
     END IF;
 END$$
 
@@ -778,25 +859,36 @@ BEGIN
     IF COALESCE(@roka_controlled_setup, 0) <> 1 THEN
         IF NOT (NEW.undertime_request_id <=> OLD.undertime_request_id
                 AND NEW.employee_id <=> OLD.employee_id
-                AND NEW.start_at <=> OLD.start_at
-                AND NEW.end_at <=> OLD.end_at
-                AND NEW.submitted_at <=> OLD.submitted_at
-                AND CAST(NEW.reason AS BINARY) <=> CAST(OLD.reason AS BINARY)) THEN
+                AND NEW.submitted_at <=> OLD.submitted_at) THEN
             SIGNAL SQLSTATE '45000'
-                SET MESSAGE_TEXT = 'Submitted request details cannot be edited. Submit a new request instead.';
+                SET MESSAGE_TEXT = 'The requester and submission time cannot be changed.';
         END IF;
-        CALL sp_assert_review_update(NEW.employee_id, OLD.status, NEW.status,
-                                     OLD.assigned_reviewer_id, NEW.assigned_reviewer_id,
-                                     NEW.reviewed_by);
+
+        IF NOT (NEW.start_at <=> OLD.start_at
+                AND NEW.end_at <=> OLD.end_at
+                AND CAST(NEW.reason AS BINARY) <=> CAST(OLD.reason AS BINARY)) THEN
+            -- R3: the requester edits a Pending request.
+            CALL sp_assert_pending_edit(OLD.status,
+                NEW.status <=> OLD.status
+                AND NEW.assigned_reviewer_id <=> OLD.assigned_reviewer_id
+                AND NEW.reviewed_by <=> OLD.reviewed_by
+                AND NEW.reviewed_at <=> OLD.reviewed_at
+                AND CAST(NEW.review_remarks AS BINARY) <=> CAST(OLD.review_remarks AS BINARY));
+            CALL sp_assert_requester_active(NEW.employee_id);
+        ELSE
+            CALL sp_assert_review_update(NEW.employee_id, OLD.status, NEW.status,
+                                         OLD.assigned_reviewer_id, NEW.assigned_reviewer_id,
+                                         NEW.reviewed_by);
+        END IF;
     END IF;
 END$$
 
 CREATE TRIGGER trg_undertime_requests_bd BEFORE DELETE ON undertime_requests
 FOR EACH ROW
 BEGIN
-    IF COALESCE(@roka_controlled_setup, 0) <> 1 THEN
+    IF COALESCE(@roka_controlled_setup, 0) <> 1 AND OLD.status <> 'Pending' THEN
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Undertime requests are retained and cannot be deleted.';
+            SET MESSAGE_TEXT = 'Only Pending requests can be deleted. Approved and Rejected requests are retained.';
     END IF;
 END$$
 
