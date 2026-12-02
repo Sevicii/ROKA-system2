@@ -8,51 +8,13 @@ namespace ROKA_Employee_Management.Services
     public interface IDashboardService
     {
         Task<DashboardViewModel?> GetDashboardAsync(int employeeId, int year);
-        Task<ServiceResult> DeleteRequestAsync(int employeeId, string requestId);
-        Task<ServiceResult> UpdateReasonAsync(int employeeId, string requestId, string reason);
     }
 
-    public enum ServiceOutcome
-    {
-        Success,
-        NotFound,
-        Conflict,
-        BadRequest
-    }
-
-    public sealed class ServiceResult
-    {
-        public bool Success { get; init; }
-        public ServiceOutcome Outcome { get; init; }
-        public string Message { get; init; } = string.Empty;
-        public string? Value { get; init; }
-
-        public static ServiceResult Ok(string? value = null) => new()
-        {
-            Success = true,
-            Outcome = ServiceOutcome.Success,
-            Value = value
-        };
-
-        public static ServiceResult NotFound(string message) => new()
-        {
-            Outcome = ServiceOutcome.NotFound,
-            Message = message
-        };
-
-        public static ServiceResult Conflict(string message) => new()
-        {
-            Outcome = ServiceOutcome.Conflict,
-            Message = message
-        };
-
-        public static ServiceResult BadRequest(string message) => new()
-        {
-            Outcome = ServiceOutcome.BadRequest,
-            Message = message
-        };
-    }
-
+    /// <summary>
+    /// Builds the personal dashboard ("My requests"). Read-only: the workflow
+    /// does not allow editing or deleting a saved request; a correction is a
+    /// new request and cancellation needs its own workflow.
+    /// </summary>
     public class DashboardService : IDashboardService
     {
         private readonly AppDbContext _db;
@@ -66,137 +28,91 @@ namespace ROKA_Employee_Management.Services
         {
             var employee = await _db.Employees
                 .AsNoTracking()
-                .FirstOrDefaultAsync(e => e.Id == employeeId);
+                .Where(e => e.EmployeeId == employeeId)
+                .Select(e => new { e.FirstName, e.LastName, e.Email })
+                .FirstOrDefaultAsync();
 
             if (employee == null)
                 return null;
 
-            var start = new DateOnly(year, 1, 1);
-            var end = new DateOnly(year, 12, 31);
-
-            var requests = await _db.EmployeeRequests
+            var balances = await _db.EmployeeLeaveBalanceViews
                 .AsNoTracking()
-                .Include(r => r.LeaveType)
-                .Where(r => r.EmployeeId == employeeId && r.StartDate >= start && r.StartDate <= end)
+                .Where(b => b.EmployeeId == employeeId && b.BalanceYear == year)
+                .OrderBy(b => b.LeaveTypeId)
+                .ToListAsync();
+
+            // v_request_overview has no wage or allowance columns.
+            var yearStart = new DateTime(year, 1, 1);
+            var nextYearStart = yearStart.AddYears(1);
+            var requests = await _db.RequestOverviews
+                .AsNoTracking()
+                .Where(r => r.RequesterId == employeeId && r.StartAt >= yearStart && r.StartAt < nextYearStart)
                 .OrderByDescending(r => r.SubmittedAt)
                 .ToListAsync();
 
-            var leaveTypes = await _db.LeaveTypes
-                .AsNoTracking()
-                .OrderBy(t => t.Id)
-                .ToListAsync();
+            var reviewerIds = requests.Where(r => r.ReviewedBy.HasValue).Select(r => r.ReviewedBy!.Value).Distinct().ToList();
+            // Select only names: other employees' wages must not be loaded for this screen.
+            var reviewerNames = (await _db.Employees
+                    .AsNoTracking()
+                    .Where(e => reviewerIds.Contains(e.EmployeeId))
+                    .Select(e => new { e.EmployeeId, e.FirstName, e.LastName })
+                    .ToListAsync())
+                .ToDictionary(e => e.EmployeeId, e => $"{e.FirstName} {e.LastName}");
 
-            var model = new DashboardViewModel
+            return new DashboardViewModel
             {
-                EmployeeName = employee.FullName,
+                EmployeeName = $"{employee.FirstName} {employee.LastName}",
                 EmployeeEmail = employee.Email,
-                LeaveAllowances = leaveTypes.Select(t => new LeaveAllowance
+                LeaveBalances = balances.Select(b => new LeaveBalanceItem
                 {
-                    Name = t.Name,
-                    Total = (double)t.AnnualDays
+                    Name = b.LeaveTypeName,
+                    Total = b.TotalCreditDays,
+                    Used = b.ApprovedDays,
+                    PendingDays = b.PendingDays
+                }).ToList(),
+                Requests = requests.Select(r => new RecentRequestItem
+                {
+                    RequestId = FormatRequestId(r),
+                    Type = r.RequestType,
+                    DateAndDuration = FormatDateAndDuration(r),
+                    Reason = r.Reason,
+                    Status = r.Status,
+                    LeaveType = r.LeaveTypeName,
+                    Days = r.RequestedDays,
+                    Hours = r.RequestedMinutes.HasValue ? r.RequestedMinutes.Value / 60.0 : null,
+                    SubmittedOn = r.SubmittedAt.ToString("MMM d, yyyy h:mm tt"),
+                    ReviewedBy = r.ReviewedBy.HasValue && reviewerNames.TryGetValue(r.ReviewedBy.Value, out var name) ? name : null,
+                    ReviewedOn = r.ReviewedAt?.ToString("MMM d, yyyy h:mm tt"),
+                    ReviewRemarks = r.ReviewRemarks
                 }).ToList()
             };
+        }
 
-            model.Requests = requests.Select(r => new RecentRequestItem
+        /// <summary>Ids come from three tables, so the prefix keeps them unique: #LV-001, #OT-001, #UT-001.</summary>
+        private static string FormatRequestId(RequestOverview r)
+        {
+            var prefix = r.RequestType switch
             {
-                RequestId = $"#REQ-{r.Id:D3}",
-                Type = r.Type switch
-                {
-                    RequestType.Leave => RequestTypes.Leave,
-                    RequestType.Overtime => RequestTypes.Overtime,
-                    _ => RequestTypes.Undertime
-                },
-                DateAndDuration = FormatDateAndDuration(r),
-                Reason = r.Reason,
-                Status = r.Status,
-                LeaveType = r.LeaveType?.Name,
-                Days = r.Days.HasValue ? (double)r.Days.Value : null,
-                Hours = r.Hours.HasValue ? (double)r.Hours.Value : null,
-                SubmittedOn = r.SubmittedAt.ToString("MMM d, yyyy h:mm tt"),
-                ReviewedBy = r.ReviewedBy,
-                ReviewedOn = r.ReviewedAt?.ToString("MMM d, yyyy h:mm tt"),
-                ManagerRemarks = r.ManagerRemarks
-            }).ToList();
-
-            return model;
+                RequestTypes.Leave => "LV",
+                RequestTypes.Overtime => "OT",
+                _ => "UT"
+            };
+            return $"#{prefix}-{r.RequestId:D3}";
         }
 
-        public async Task<ServiceResult> DeleteRequestAsync(int employeeId, string requestId)
+        private static string FormatDateAndDuration(RequestOverview r)
         {
-            var request = await FindPendingRequestAsync(employeeId, requestId);
-            if (request == null)
-                return await PendingRequestResultAsync(employeeId, requestId);
+            if (r.RequestType != RequestTypes.Leave)
+            {
+                var hours = (r.RequestedMinutes ?? 0) / 60.0;
+                return $"{r.StartAt:MMM d, yyyy} · {r.StartAt:h:mm tt} - {r.EndAt:h:mm tt} · {hours:0.##} hrs";
+            }
 
-            _db.EmployeeRequests.Remove(request);
-            await _db.SaveChangesAsync();
-            return ServiceResult.Ok();
-        }
-
-        public async Task<ServiceResult> UpdateReasonAsync(int employeeId, string requestId, string reason)
-        {
-            if (string.IsNullOrWhiteSpace(reason))
-                return ServiceResult.BadRequest("Reason is required.");
-
-            reason = reason.Trim();
-            if (reason.Length > 250)
-                return ServiceResult.BadRequest("Reason must be 250 characters or fewer.");
-
-            var request = await FindPendingRequestAsync(employeeId, requestId);
-            if (request == null)
-                return await PendingRequestResultAsync(employeeId, requestId);
-
-            request.Reason = reason;
-            await _db.SaveChangesAsync();
-            return ServiceResult.Ok(reason);
-        }
-
-        private async Task<EmployeeRequest?> FindPendingRequestAsync(int employeeId, string requestId)
-        {
-            var id = ParseRequestId(requestId);
-            if (!id.HasValue)
-                return null;
-
-            return await _db.EmployeeRequests
-                .FirstOrDefaultAsync(r => r.Id == id.Value && r.EmployeeId == employeeId && r.Status == RequestStatus.Pending);
-        }
-
-        private async Task<ServiceResult> PendingRequestResultAsync(int employeeId, string requestId)
-        {
-            var id = ParseRequestId(requestId);
-            if (!id.HasValue)
-                return ServiceResult.NotFound("Request not found.");
-
-            var exists = await _db.EmployeeRequests
-                .AnyAsync(r => r.Id == id.Value && r.EmployeeId == employeeId);
-
-            return exists
-                ? ServiceResult.Conflict("Only pending requests can be changed.")
-                : ServiceResult.NotFound("Request not found.");
-        }
-
-        private static int? ParseRequestId(string requestId)
-        {
-            if (string.IsNullOrWhiteSpace(requestId))
-                return null;
-
-            var value = requestId.Trim().TrimStart('#');
-            return value.StartsWith("REQ-", StringComparison.OrdinalIgnoreCase)
-                ? int.TryParse(value.AsSpan(4), out var id) ? id : null
-                : int.TryParse(value, out var numericId) ? numericId : null;
-        }
-
-        private static string FormatDateAndDuration(EmployeeRequest request)
-        {
-            if (request.Type == RequestType.Overtime)
-                return $"{request.StartDate:MMM d, yyyy} · {(double?)request.Hours:g} hrs";
-
-            if (request.Type == RequestType.Undertime)
-                return $"{request.StartDate:MMM d, yyyy} · {(double?)request.Hours:g} hrs";
-
-            if (request.StartDate == request.EndDate)
-                return $"{request.StartDate:MMM d, yyyy} · {(double?)request.Days:g} day(s)";
-
-            return $"{request.StartDate:MMM d} - {request.EndDate:MMM d, yyyy} · {(double?)request.Days:g} day(s)";
+            var days = r.RequestedDays ?? 0;
+            var unit = days == 1 ? "day" : "days";
+            return r.StartAt.Date == r.EndAt.Date
+                ? $"{r.StartAt:MMM d, yyyy} · {days} {unit}"
+                : $"{r.StartAt:MMM d} - {r.EndAt:MMM d, yyyy} · {days} {unit}";
         }
     }
 }

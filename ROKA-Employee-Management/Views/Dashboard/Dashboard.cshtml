@@ -20,9 +20,6 @@
     };
 }
 
-@* Anti-forgery token read by dashboard.js for the delete / edit calls *@
-@Html.AntiForgeryToken()
-
 <main id="dash-content" class="dash-content">
 
     <!-- ========== Stat cards ========== -->
@@ -36,7 +33,7 @@
             </div>
         </article>
 
-        <article id="dash-stat-pending" class="dash-stat dash-stat--amber" data-testid="dash-stat-pending" title="Requests (any type) waiting for your manager's decision">
+        <article id="dash-stat-pending" class="dash-stat dash-stat--amber" data-testid="dash-stat-pending" title="Requests (any type) waiting for a reviewer's decision">
             <span class="dash-stat-icon dash-stat-icon--amber"><img src="~/images/icons/clock.svg" alt="" aria-hidden="true" /></span>
             <div>
                 <p class="dash-stat-label">Pending Requests</p>
@@ -44,7 +41,7 @@
             </div>
         </article>
 
-        <article id="dash-stat-overtime" class="dash-stat dash-stat--navy" data-testid="dash-stat-overtime" title="Overtime hours your manager approved">
+        <article id="dash-stat-overtime" class="dash-stat dash-stat--navy" data-testid="dash-stat-overtime" title="Approved overtime hours">
             <span class="dash-stat-icon dash-stat-icon--slate"><img src="~/images/icons/Overtime_Requests.svg" alt="" aria-hidden="true" /></span>
             <div>
                 <p class="dash-stat-label">Overtime Hours</p>
@@ -52,7 +49,7 @@
             </div>
         </article>
 
-        <article id="dash-stat-undertime" class="dash-stat dash-stat--gray" data-testid="dash-stat-undertime" title="Undertime requests your manager approved">
+        <article id="dash-stat-undertime" class="dash-stat dash-stat--gray" data-testid="dash-stat-undertime" title="Approved undertime requests">
             <span class="dash-stat-icon dash-stat-icon--gray"><img src="~/images/icons/warning_triangle.svg" alt="" aria-hidden="true" /></span>
             <div>
                 <p class="dash-stat-label">Undertime Requests</p>
@@ -68,6 +65,10 @@
         <div class="dash-balances-grid">
             @{
                 var balances = Model.LeaveBalances;
+            }
+            @if (balances.Count == 0)
+            {
+                <p class="dash-empty">No leave balances have been set up for this year yet.</p>
             }
             @for (var i = 0; i < balances.Count; i++)
             {
@@ -90,9 +91,7 @@
     </section>
 
     <!-- ========== Recent requests ========== -->
-    <section id="dash-recent" class="dash-panel dash-panel--table" data-testid="dash-recent" aria-labelledby="dash-recent-title"
-             data-delete-url="@Url.Action("DeleteRequest", "Dashboard")"
-             data-update-url="@Url.Action("UpdateRequest", "Dashboard")">
+    <section id="dash-recent" class="dash-panel dash-panel--table" data-testid="dash-recent" aria-labelledby="dash-recent-title">
         <div class="dash-panel-head">
             <h2 id="dash-recent-title" class="dash-panel-title">Recent Requests</h2>
             <a id="dash-new-request" class="dash-button" data-testid="dash-new-request" href="#">
@@ -132,7 +131,7 @@
                             data-submitted="@r.SubmittedOn"
                             data-reviewer="@r.ReviewedBy"
                             data-reviewed="@r.ReviewedOn"
-                            data-remarks="@r.ManagerRemarks"
+                            data-remarks="@r.ReviewRemarks"
                             data-leave-type="@r.LeaveType"
                             data-days="@(r.Days.HasValue ? D(r.Days.Value) : "")">
                             <td>@r.RequestId</td>
@@ -141,24 +140,11 @@
                             <td class="dash-cell-reason">@r.Reason</td>
                             <td><span class="@StatusClass(r.Status)">@r.Status</span></td>
                             <td class="dash-col-action">
+                                @* Saved requests are read-only; a correction is a new request. *@
                                 <div class="dash-actions">
-                                    @{
-                                        var canChange = r.Status == RequestStatus.Pending;
-                                        var lockedHint = "Only pending requests can be changed";
-                                    }
                                     <button type="button" class="dash-action" data-action="view"
                                             aria-label="View @r.RequestId" title="View" data-testid="dash-view-@key">
                                         <img src="~/images/icons/View_request.svg" alt="" aria-hidden="true" />
-                                    </button>
-                                    <button type="button" class="dash-action" data-action="edit"
-                                            aria-label="Edit @r.RequestId" data-testid="dash-edit-@key"
-                                            title="@(canChange ? "Edit" : lockedHint)" disabled="@(!canChange)">
-                                        <img src="~/images/icons/edit_request.svg" alt="" aria-hidden="true" />
-                                    </button>
-                                    <button type="button" class="dash-action" data-action="delete"
-                                            aria-label="Delete @r.RequestId" data-testid="dash-delete-@key"
-                                            title="@(canChange ? "Delete" : lockedHint)" disabled="@(!canChange)">
-                                        <img src="~/images/icons/Delete_request.svg" alt="" aria-hidden="true" />
                                     </button>
                                 </div>
                             </td>
@@ -186,13 +172,13 @@
         </div>
 
         <dl class="dash-breakdown">
-            <div><dt>Total allowance</dt><dd id="dash-balance-total"></dd></div>
+            <div><dt>Total credits</dt><dd id="dash-balance-total"></dd></div>
             <div><dt>Used (approved)</dt><dd id="dash-balance-used"></dd></div>
-            <div><dt>Pending approval</dt><dd id="dash-balance-pending"></dd></div>
             <div class="dash-breakdown-total"><dt>Available now</dt><dd id="dash-balance-available"></dd></div>
+            <div><dt>Waiting for review</dt><dd id="dash-balance-pending"></dd></div>
         </dl>
 
-        <p class="dash-dialog-summary">Pending days are held until your manager approves or rejects the request.</p>
+        <p class="dash-dialog-summary">Pending requests don't reserve days. Your credits are checked again when a request is approved.</p>
 
         <footer class="dash-dialog-actions">
             <button type="button" class="dash-button dash-button--ghost" data-dialog-close>Close</button>
@@ -217,7 +203,7 @@
             <div><dt>Status</dt><dd id="dash-view-status"></dd></div>
             <div class="dash-details-wide"><dt>Reason</dt><dd id="dash-view-reason"></dd></div>
             <div id="dash-view-remarks-wrap" class="dash-details-wide" hidden>
-                <dt>Manager's remarks</dt><dd id="dash-view-remarks" data-testid="dash-view-remarks"></dd>
+                <dt>Reviewer's remarks</dt><dd id="dash-view-remarks" data-testid="dash-view-remarks"></dd>
             </div>
         </dl>
 
@@ -229,43 +215,3 @@
         </footer>
     </div>
 </dialog>
-
-<!-- ========== Edit popup ========== -->
-<dialog id="dash-edit-dialog" class="dash-dialog" data-testid="dash-edit-dialog" aria-labelledby="dash-edit-title">
-    <form id="dash-edit-form" class="dash-dialog-card" novalidate>
-        <header class="dash-dialog-head">
-            <h2 id="dash-edit-title" class="dash-dialog-title">Edit request</h2>
-            <button type="button" class="dash-dialog-close" data-dialog-close aria-label="Close">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-            </button>
-        </header>
-
-        <p id="dash-edit-summary" class="dash-dialog-summary"></p>
-
-        <label for="dash-edit-reason" class="dash-label">Reason</label>
-        <textarea id="dash-edit-reason" class="dash-textarea" data-testid="dash-edit-reason"
-                  rows="4" maxlength="250"></textarea>
-        <p id="dash-edit-error" class="dash-field-error" data-testid="dash-edit-error" hidden></p>
-
-        <footer class="dash-dialog-actions">
-            <button type="button" class="dash-button dash-button--ghost" data-dialog-close>Cancel</button>
-            <button id="dash-edit-save" type="submit" class="dash-button" data-testid="dash-edit-save">Save changes</button>
-        </footer>
-    </form>
-</dialog>
-
-<!-- ========== Delete confirmation ========== -->
-<dialog id="dash-delete-dialog" class="dash-dialog dash-dialog--small" data-testid="dash-delete-dialog" aria-labelledby="dash-delete-title">
-    <div class="dash-dialog-card">
-        <h2 id="dash-delete-title" class="dash-dialog-title">Delete this request?</h2>
-        <p id="dash-delete-text" class="dash-dialog-summary"></p>
-
-        <footer class="dash-dialog-actions">
-            <button type="button" class="dash-button dash-button--ghost" data-dialog-close>Cancel</button>
-            <button id="dash-delete-confirm" type="button" class="dash-button dash-button--danger" data-testid="dash-delete-confirm">Delete request</button>
-        </footer>
-    </div>
-</dialog>
-
-<!-- ========== Toast ========== -->
-<div id="dash-toast" class="dash-toast" data-testid="dash-toast" role="status" aria-live="polite" hidden></div>

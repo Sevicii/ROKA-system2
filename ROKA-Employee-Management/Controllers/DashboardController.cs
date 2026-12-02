@@ -32,25 +32,8 @@ namespace ROKA_Employee_Management.Controllers
             return View("Dashboard", model);
         }
 
-        // POST: /Dashboard/DeleteRequest   (called by dashboard.js)
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeleteRequest(string requestId)
-        {
-            if (!TryGetEmployeeId(out var employeeId)) return Unauthorized();
-
-            return ToResponse(await _dashboard.DeleteRequestAsync(employeeId, requestId));
-        }
-
-        // POST: /Dashboard/UpdateRequest   (called by dashboard.js)
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> UpdateRequest(string requestId, string reason)
-        {
-            if (!TryGetEmployeeId(out var employeeId)) return Unauthorized();
-
-            return ToResponse(await _dashboard.UpdateReasonAsync(employeeId, requestId, reason));
-        }
+        // Saved requests are read-only (workflow pages 2 and 9): there are no
+        // edit or delete endpoints. A correction is a new request.
 
         // ------------------------------------------------------------------
 
@@ -73,20 +56,6 @@ namespace ROKA_Employee_Management.Controllers
 
             employeeId = 0;
             return false;
-        }
-
-        private IActionResult ToResponse(ServiceResult result)
-        {
-            if (result.Success)
-                return Json(new { success = true, reason = result.Value });
-
-            if (result.Outcome == ServiceOutcome.NotFound)
-                return NotFound(new { message = result.Message });
-
-            if (result.Outcome == ServiceOutcome.Conflict)
-                return Conflict(new { message = result.Message });
-
-            return BadRequest(new { message = result.Message });
         }
     }
 }
