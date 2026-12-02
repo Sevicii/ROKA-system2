@@ -30,6 +30,12 @@ namespace ROKA_Employee_Management.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal>("DailyRate")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)")
+                        .HasDefaultValue(800m);
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -42,6 +48,9 @@ namespace ROKA_Employee_Management.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Email")
+                        .IsUnique();
+
                     b.ToTable("Employees");
                 });
 
@@ -53,8 +62,21 @@ namespace ROKA_Employee_Management.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal?>("Allowance")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<string>("AttachmentFileName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("AttachmentStoredName")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
                     b.Property<decimal?>("Days")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
 
                     b.Property<int>("EmployeeId")
                         .HasColumnType("int");
@@ -63,7 +85,8 @@ namespace ROKA_Employee_Management.Migrations
                         .HasColumnType("date");
 
                     b.Property<decimal?>("Hours")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
 
                     b.Property<int?>("LeaveTypeId")
                         .HasColumnType("int");
@@ -87,20 +110,24 @@ namespace ROKA_Employee_Management.Migrations
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date");
 
-                    b.Property<int>("Status")
-                        .HasColumnType("int");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<DateTime>("SubmittedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("Type")
-                        .HasColumnType("int");
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EmployeeId");
-
                     b.HasIndex("LeaveTypeId");
+
+                    b.HasIndex("EmployeeId", "StartDate");
 
                     b.ToTable("EmployeeRequests");
                 });
@@ -114,16 +141,47 @@ namespace ROKA_Employee_Management.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("AnnualDays")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("PolicyNote")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.HasKey("Id");
 
+                    b.HasIndex("Name")
+                        .IsUnique();
+
                     b.ToTable("LeaveTypes");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            AnnualDays = 15m,
+                            Name = "Vacation Leave",
+                            PolicyNote = "Expires Dec 31, {year}"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            AnnualDays = 5m,
+                            Name = "Sick Leave",
+                            PolicyNote = "No rollover"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            AnnualDays = 3m,
+                            Name = "Emergency Leave",
+                            PolicyNote = "Unused days reset"
+                        });
                 });
 
             modelBuilder.Entity("ROKA_Employee_Management.Models.Entities.EmployeeRequest", b =>
@@ -137,7 +195,7 @@ namespace ROKA_Employee_Management.Migrations
                     b.HasOne("ROKA_Employee_Management.Models.Entities.LeaveType", "LeaveType")
                         .WithMany()
                         .HasForeignKey("LeaveTypeId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Employee");
 
