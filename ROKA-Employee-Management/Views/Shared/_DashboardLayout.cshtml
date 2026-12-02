@@ -6,7 +6,7 @@
     var employeeEmail = ViewData["EmployeeEmail"] as string ?? string.Empty;
 
     string NavClass(string key) => active == key ? "dash-nav-link dash-nav-link--active" : "dash-nav-link";
-    string Current(string key) => active == key ? "page" : null;
+    string? Current(string key) => active == key ? "page" : null;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -16,9 +16,10 @@
     <title>@ViewData["Title"] | ROKA Employee Leave &amp; Overtime Management System</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 <body id="dash-body">
 
@@ -38,7 +39,7 @@
                     <span>Dashboard</span>
                 </a>
                 <a id="dash-nav-leave" class="@NavClass("leave")" data-testid="dash-nav-leave"
-                   href="#" aria-current="@Current("leave")">
+                   asp-controller="LeaveRequests" asp-action="Index" aria-current="@Current("leave")">
                     <img src="~/images/icons/leave_request.svg" alt="" aria-hidden="true" />
                     <span>Leave Requests</span>
                 </a>

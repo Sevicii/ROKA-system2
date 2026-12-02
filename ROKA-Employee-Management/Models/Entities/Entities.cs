@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using ROKA_Employee_Management.Models;
 
 namespace ROKA_Employee_Management.Models.Entities
 {
@@ -20,6 +19,9 @@ namespace ROKA_Employee_Management.Models.Entities
         [Required, MaxLength(150)]
         public string Email { get; set; } = string.Empty;
 
+        /// <summary>Pay per day, used for the "Estimated Leave Allowance" (days x daily rate).</summary>
+        public decimal DailyRate { get; set; } = 800;
+
         // TODO (login step): PasswordHash, Role (Employee / Manager), ManagerId ...
 
         public List<EmployeeRequest> Requests { get; set; } = new();
@@ -34,6 +36,10 @@ namespace ROKA_Employee_Management.Models.Entities
         public string Name { get; set; } = string.Empty;
 
         public decimal AnnualDays { get; set; }
+
+        /// <summary>Small note on the balance card. "{year}" is replaced with the current year.</summary>
+        [MaxLength(100)]
+        public string? PolicyNote { get; set; }
     }
 
     /// <summary>One table for all three kinds of request (Leave, Overtime, Undertime).</summary>
@@ -50,6 +56,10 @@ namespace ROKA_Employee_Management.Models.Entities
         public int? LeaveTypeId { get; set; }
         public LeaveType? LeaveType { get; set; }
         public decimal? Days { get; set; }
+        public decimal? Allowance { get; set; }           // Days x the employee's daily rate, saved when filed
+
+        [MaxLength(150)] public string? AttachmentFileName { get; set; }    // name shown to the user
+        [MaxLength(80)] public string? AttachmentStoredName { get; set; }  // name on disk (App_Data/leave-attachments)
 
         // Overtime / Undertime only
         public decimal? Hours { get; set; }

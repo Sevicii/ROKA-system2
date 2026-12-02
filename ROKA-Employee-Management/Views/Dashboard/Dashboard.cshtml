@@ -95,12 +95,23 @@
              data-update-url="@Url.Action("UpdateRequest", "Dashboard")">
         <div class="dash-panel-head">
             <h2 id="dash-recent-title" class="dash-panel-title">Recent Requests</h2>
-            <a id="dash-new-request" class="dash-button" data-testid="dash-new-request" href="#">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                </svg>
-                New Request
-            </a>
+            <div id="dash-sort" class="dash-sort">
+                <button id="dash-sort-button" class="dash-button" data-testid="dash-sort-button" type="button"
+                        aria-haspopup="menu" aria-expanded="false" aria-controls="dash-sort-menu">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 7h16M7 12h10M10 17h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                    </svg>
+                    Sort
+                </button>
+
+                <div id="dash-sort-menu" class="dash-sort-menu" data-testid="dash-sort-menu"
+                     role="menu" aria-labelledby="dash-sort-button" hidden>
+                    <button type="button" class="dash-sort-item" role="menuitemradio" aria-checked="true" data-sort="newest" data-testid="dash-sort-newest">Newest first</button>
+                    <button type="button" class="dash-sort-item" role="menuitemradio" aria-checked="false" data-sort="oldest" data-testid="dash-sort-oldest">Oldest first</button>
+                    <button type="button" class="dash-sort-item" role="menuitemradio" aria-checked="false" data-sort="status" data-testid="dash-sort-status">Status (Pending first)</button>
+                    <button type="button" class="dash-sort-item" role="menuitemradio" aria-checked="false" data-sort="type" data-testid="dash-sort-type">Type (A–Z)</button>
+                </div>
+            </div>
         </div>
 
         <div class="dash-table-scroll">
