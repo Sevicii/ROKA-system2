@@ -492,7 +492,7 @@ body {
 
 .dash-col-action {
     text-align: center !important;
-    width: 7rem;
+    width: 9rem;
 }
 
 .dash-empty {
@@ -554,8 +554,15 @@ body {
         pointer-events: none;
     }
 
-    .dash-action:hover {
+    .dash-action:hover:not(:disabled) {
         background: rgba(15, 63, 110, 0.08);
+    }
+
+    /* Edit / Delete stay visible but locked once the manager has decided */
+    .dash-action:disabled {
+        opacity: 0.3;
+        filter: grayscale(1);
+        cursor: not-allowed;
     }
 
     .dash-action:focus-visible {
@@ -618,3 +625,511 @@ body {
         transition: none !important;
     }
 }
+
+/* =========================================================
+   Profile menu
+   ========================================================= */
+
+.dash-profile {
+    position: relative;
+}
+
+.dash-profile-menu {
+    position: absolute;
+    top: calc(100% + 0.75rem);
+    right: 0;
+    z-index: 50;
+    width: 20.5rem;
+    max-width: calc(100vw - 2rem);
+    padding: 1.25rem 0.75rem 0.75rem;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid var(--panel-border);
+    border-radius: 1rem;
+    box-shadow: 0 1rem 2.5rem rgba(15, 63, 110, 0.18);
+}
+
+.dash-profile-info {
+    margin: 0 0.5rem;
+    padding-bottom: 0.875rem;
+    border-bottom: 1px solid #d5dbe2;
+}
+
+.dash-profile-name {
+    margin: 0;
+    font-size: 1.375rem;
+    line-height: 1.2;
+    font-weight: 500;
+    color: var(--roka-navy);
+}
+
+.dash-profile-email {
+    margin: 0.25rem 0 0;
+    font-size: 1rem;
+    color: var(--roka-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.dash-logout-form {
+    margin: 0.75rem 0 0;
+}
+
+.dash-logout {
+    display: block;
+    width: 100%;
+    height: 3.25rem;
+    padding: 0 1rem;
+    font: inherit;
+    font-size: 1.0625rem;
+    font-weight: 500;
+    text-align: left;
+    color: #c0334d;
+    background: #f6e4e8;
+    border: 0;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+    .dash-logout:hover {
+        background: #f1d3da;
+    }
+
+    .dash-logout:focus-visible {
+        outline: 0.125rem solid #c0334d;
+        outline-offset: 0.125rem;
+    }
+
+/* =========================================================
+   Dialogs (native <dialog>)
+   ========================================================= */
+
+.dash-dialog {
+    width: 36rem;
+    max-width: calc(100% - 2rem);
+    padding: 0;
+    color: var(--roka-text);
+    background: transparent;
+    border: 0;
+}
+
+.dash-dialog--small {
+    width: 27rem;
+}
+
+.dash-dialog::backdrop {
+    background: rgba(15, 63, 110, 0.35);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+}
+
+.dash-dialog-card {
+    margin: 0;
+    padding: 1.5rem;
+    background: rgba(255, 255, 255, 0.97);
+    border: 1px solid var(--panel-border);
+    border-radius: 1rem;
+    box-shadow: 0 1.5rem 3.5rem rgba(15, 63, 110, 0.25);
+}
+
+.dash-dialog-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.dash-dialog-title {
+    margin: 0;
+    font-size: 1.375rem;
+    font-weight: 500;
+    color: var(--roka-navy);
+}
+
+.dash-dialog-close {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    color: var(--roka-navy);
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+    .dash-dialog-close svg {
+        width: 1.25rem;
+        height: 1.25rem;
+    }
+
+    .dash-dialog-close:hover {
+        background: rgba(15, 63, 110, 0.08);
+    }
+
+    .dash-dialog-close:focus-visible {
+        outline: 0.125rem solid var(--roka-teal);
+        outline-offset: 0.0625rem;
+    }
+
+.dash-dialog-summary {
+    margin: 0.75rem 0 0;
+    font-size: 1rem;
+    line-height: 1.4;
+    color: var(--roka-text-muted);
+}
+
+.dash-dialog-actions {
+    margin-top: 1.5rem;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+}
+
+/* ---------- Dialog buttons ---------- */
+
+.dash-button--ghost {
+    color: var(--roka-navy);
+    background: transparent;
+    border: 1px solid #aab6c6;
+}
+
+    .dash-button--ghost:hover {
+        filter: none;
+        background: rgba(15, 63, 110, 0.06);
+        box-shadow: none;
+    }
+
+.dash-button--danger {
+    background: #c62828;
+}
+
+.dash-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    filter: none;
+    box-shadow: none;
+}
+
+/* ---------- Details list ---------- */
+
+.dash-details {
+    margin: 1.25rem 0 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 1.5rem;
+}
+
+    .dash-details dt {
+        font-size: 0.875rem;
+        color: var(--roka-text-muted);
+    }
+
+    .dash-details dd {
+        margin: 0.125rem 0 0;
+        font-size: 1.0625rem;
+        color: var(--roka-text);
+        overflow-wrap: anywhere;
+    }
+
+.dash-details-wide {
+    grid-column: 1 / -1;
+}
+
+/* ---------- Tracker ---------- */
+
+.dash-tracker-title {
+    margin: 1.5rem 0 0;
+    padding-top: 1.25rem;
+    font-size: 1.0625rem;
+    font-weight: 500;
+    color: var(--roka-navy);
+    border-top: 1px solid #d5dbe2;
+}
+
+.dash-tracker {
+    list-style: none;
+    margin: 1.25rem 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dash-tracker-step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 0.25rem;
+    text-align: center;
+}
+
+    /* connector line from the previous step */
+    .dash-tracker-step::before {
+        content: "";
+        position: absolute;
+        top: calc(1.125rem - 0.09375rem);
+        right: 50%;
+        width: 100%;
+        height: 0.1875rem;
+        background: #d5dbe2;
+    }
+
+    .dash-tracker-step:first-child::before {
+        display: none;
+    }
+
+.dash-tracker-step--done::before,
+.dash-tracker-step--current::before {
+    background: var(--roka-teal);
+}
+
+.dash-tracker-step--rejected::before {
+    background: #d85b5b;
+}
+
+.dash-tracker-dot {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    color: #fff;
+    background: #fff;
+    border: 0.1875rem solid #c3ccd8;
+    border-radius: 50%;
+}
+
+    .dash-tracker-dot svg {
+        width: 1.125rem;
+        height: 1.125rem;
+    }
+
+.dash-tracker-step--done .dash-tracker-dot {
+    background: var(--roka-teal);
+    border-color: var(--roka-teal);
+}
+
+.dash-tracker-step--rejected .dash-tracker-dot {
+    background: #d85b5b;
+    border-color: #d85b5b;
+}
+
+.dash-tracker-step--current .dash-tracker-dot {
+    border-color: var(--roka-amber);
+}
+
+    .dash-tracker-step--current .dash-tracker-dot::after {
+        content: "";
+        width: 0.75rem;
+        height: 0.75rem;
+        background: var(--roka-amber);
+        border-radius: 50%;
+    }
+
+.dash-tracker-label {
+    margin-top: 0.5rem;
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--roka-text);
+}
+
+.dash-tracker-step--upcoming .dash-tracker-label {
+    color: var(--roka-text-muted);
+}
+
+.dash-tracker-meta {
+    margin-top: 0.125rem;
+    min-height: 1.1em;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    color: var(--roka-text-muted);
+}
+
+/* ---------- Edit form ---------- */
+
+.dash-label {
+    display: block;
+    margin: 1.25rem 0 0.375rem;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--roka-text);
+}
+
+.dash-textarea {
+    display: block;
+    width: 100%;
+    padding: 0.75rem 1rem;
+    font: inherit;
+    font-size: 1.0625rem;
+    line-height: 1.4;
+    color: var(--roka-text);
+    background: #fff;
+    border: 1px solid #aab6c6;
+    border-radius: 0.75rem;
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+    .dash-textarea:focus-visible {
+        border-color: var(--roka-navy);
+        box-shadow: 0 0 0 0.1875rem rgba(31, 154, 146, 0.28);
+    }
+
+    .dash-textarea[aria-invalid="true"] {
+        border-color: var(--roka-danger);
+    }
+
+.dash-field-error {
+    margin: 0.375rem 0 0;
+    font-size: 0.875rem;
+    color: var(--roka-danger);
+}
+
+/* ---------- Toast + row removal ---------- */
+
+.dash-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 1.5rem;
+    z-index: 100;
+    max-width: calc(100% - 2rem);
+    padding: 0.75rem 1.25rem;
+    font-size: 1rem;
+    color: #fff;
+    background: var(--roka-navy-deep);
+    border-radius: 0.75rem;
+    box-shadow: 0 0.75rem 1.75rem rgba(15, 63, 110, 0.3);
+    transform: translateX(-50%);
+}
+
+.dash-toast--error {
+    background: var(--roka-danger);
+}
+
+.dash-table tbody tr {
+    transition: opacity 0.25s ease;
+}
+
+.dash-row--removing {
+    opacity: 0;
+}
+
+@media (max-width: 560px) {
+    .dash-details {
+        grid-template-columns: 1fr;
+    }
+
+    .dash-dialog-actions {
+        flex-direction: column-reverse;
+    }
+}
+
+/* =========================================================
+   Leave balances (clickable) + breakdown popup
+   ========================================================= */
+
+.dash-balance {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    transition: box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+    /* Hover halo grows outward, so the layout never shifts and no frame appears. */
+    .dash-balance:hover {
+        background: rgba(15, 63, 110, 0.04);
+        box-shadow: 0 0 0 0.5rem rgba(15, 63, 110, 0.04);
+    }
+
+    .dash-balance:focus-visible {
+        outline: 0.125rem solid var(--roka-teal);
+        outline-offset: 0.5rem;
+    }
+
+.dash-balance-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.dash-progress {
+    display: block;
+}
+
+.dash-progress-fill {
+    display: block;
+    transition: width 0.3s ease;
+}
+
+/* Low (25% or less) and empty states */
+.dash-balance--low .dash-progress-fill,
+.dash-progress-fill--low {
+    background: linear-gradient(90deg, #b8791a 0%, #e0a10a 100%);
+}
+
+.dash-balance--low .dash-balance-amount {
+    color: #a8690f;
+    font-weight: 500;
+}
+
+.dash-balance--empty .dash-balance-amount {
+    color: var(--roka-danger);
+    font-weight: 500;
+}
+
+.dash-progress-fill--empty {
+    background: var(--roka-danger);
+}
+
+.dash-progress--lg {
+    height: 0.875rem;
+    margin-top: 1rem;
+}
+
+.dash-balance-big {
+    margin: 1.25rem 0 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--roka-navy);
+}
+
+.dash-breakdown {
+    margin: 1.25rem 0 0;
+    padding: 0;
+}
+
+    .dash-breakdown > div {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.625rem 0;
+        border-top: 1px solid #d5dbe2;
+        font-size: 1.0625rem;
+    }
+
+    .dash-breakdown dt {
+        color: var(--roka-text-muted);
+    }
+
+    .dash-breakdown dd {
+        margin: 0;
+        color: var(--roka-text);
+    }
+
+    .dash-breakdown .dash-breakdown-total {
+        border-top-width: 2px;
+        font-weight: 500;
+    }
+
+        .dash-breakdown .dash-breakdown-total dt,
+        .dash-breakdown .dash-breakdown-total dd {
+            color: var(--roka-navy);
+        }

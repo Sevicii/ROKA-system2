@@ -37,6 +37,16 @@ namespace ROKA_Employee_Management.Controllers
             return RedirectToAction("Index", "Dashboard");
         }
 
+        // POST: /Account/Logout
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Logout()
+        {
+            // TODO (with cookie authentication): await HttpContext.SignOutAsync();
+            // (make this method async Task<IActionResult>).
+            return RedirectToAction("Login", "Account");
+        }
+
         // GET: /Account/ForgotPassword  (placeholder so the link doesn't 404)
         [HttpGet]
         public IActionResult ForgotPassword()

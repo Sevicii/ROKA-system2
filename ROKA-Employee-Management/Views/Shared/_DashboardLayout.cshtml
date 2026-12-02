@@ -2,6 +2,8 @@
     // Each page sets: ViewData["Title"], ViewData["ActiveNav"] (dashboard | leave | overtime | undertime | history)
     var active = ViewData["ActiveNav"] as string ?? "dashboard";
     var hasNotifications = ViewData["HasNotifications"] as bool? ?? false;
+    var employeeName = ViewData["EmployeeName"] as string ?? "Employee";
+    var employeeEmail = ViewData["EmployeeEmail"] as string ?? string.Empty;
 
     string NavClass(string key) => active == key ? "dash-nav-link dash-nav-link--active" : "dash-nav-link";
     string Current(string key) => active == key ? "page" : null;
@@ -88,10 +90,28 @@
                         }
                     </button>
 
-                    <button id="dash-profile-button" class="dash-profile-button" data-testid="dash-profile-button"
-                            type="button" aria-label="Profile">
-                        <img src="~/images/icons/default_profile.png" alt="" aria-hidden="true" />
-                    </button>
+                    <div id="dash-profile" class="dash-profile">
+                        <button id="dash-profile-button" class="dash-profile-button" data-testid="dash-profile-button"
+                                type="button" aria-label="Open profile menu"
+                                aria-haspopup="menu" aria-expanded="false" aria-controls="dash-profile-menu">
+                            <img src="~/images/icons/default_profile.png" alt="" aria-hidden="true" />
+                        </button>
+
+                        <div id="dash-profile-menu" class="dash-profile-menu" data-testid="dash-profile-menu"
+                             role="menu" aria-labelledby="dash-profile-button" hidden>
+                            <div class="dash-profile-info">
+                                <p id="dash-profile-name" class="dash-profile-name" data-testid="dash-profile-name">@employeeName</p>
+                                <p id="dash-profile-email" class="dash-profile-email" data-testid="dash-profile-email">@employeeEmail</p>
+                            </div>
+                            <form id="dash-logout-form" class="dash-logout-form" method="post"
+                                  asp-controller="Account" asp-action="Logout">
+                                <button id="dash-logout-button" class="dash-logout" data-testid="dash-logout-button"
+                                        type="submit" role="menuitem">
+                                    Log out
+                                </button>
+                            </form>
+                        </div>
+                    </div>
                 </div>
             </header>
 
@@ -99,6 +119,7 @@
         </div>
     </div>
 
+    <script src="~/js/dashboard.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
