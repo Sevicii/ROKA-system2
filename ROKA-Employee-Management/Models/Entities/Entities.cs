@@ -63,6 +63,8 @@ namespace ROKA_Employee_Management.Models.Entities
 
         // Overtime / Undertime only
         public decimal? Hours { get; set; }
+        public TimeOnly? StartTime { get; set; }          // time of day the work started (date is StartDate)
+        public TimeOnly? EndTime { get; set; }            // time of day it ended (date is EndDate)
 
         public DateOnly StartDate { get; set; }
         public DateOnly EndDate { get; set; }             // same as StartDate for a single day

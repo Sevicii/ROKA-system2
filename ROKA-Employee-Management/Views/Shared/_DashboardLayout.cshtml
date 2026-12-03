@@ -35,7 +35,12 @@
             <nav id="dash-nav" class="dash-nav" aria-label="Main navigation">
                 <a id="dash-nav-dashboard" class="@NavClass("dashboard")" data-testid="dash-nav-dashboard"
                    asp-controller="Dashboard" asp-action="Index" aria-current="@Current("dashboard")">
-                    <img src="~/images/icons/Dashboard_icon.svg" alt="" aria-hidden="true" />
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3" y="3" width="8" height="8" rx="2" fill="currentColor" />
+                        <rect x="13" y="3" width="8" height="8" rx="2" fill="currentColor" />
+                        <rect x="3" y="13" width="8" height="8" rx="2" fill="currentColor" />
+                        <rect x="13" y="13" width="8" height="8" rx="2" fill="currentColor" />
+                    </svg>
                     <span>Dashboard</span>
                 </a>
                 <a id="dash-nav-leave" class="@NavClass("leave")" data-testid="dash-nav-leave"
@@ -44,7 +49,7 @@
                     <span>Leave Requests</span>
                 </a>
                 <a id="dash-nav-overtime" class="@NavClass("overtime")" data-testid="dash-nav-overtime"
-                   href="#" aria-current="@Current("overtime")">
+                   asp-controller="OvertimeRequests" asp-action="Index" aria-current="@Current("overtime")">
                     <img src="~/images/icons/Overtime_Requests.svg" alt="" aria-hidden="true" />
                     <span>Overtime Requests</span>
                 </a>

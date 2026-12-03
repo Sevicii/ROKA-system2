@@ -84,6 +84,9 @@ namespace ROKA_Employee_Management.Migrations
                     b.Property<DateOnly>("EndDate")
                         .HasColumnType("date");
 
+                    b.Property<TimeOnly?>("EndTime")
+                        .HasColumnType("time");
+
                     b.Property<decimal?>("Hours")
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
@@ -109,6 +112,9 @@ namespace ROKA_Employee_Management.Migrations
 
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date");
+
+                    b.Property<TimeOnly?>("StartTime")
+                        .HasColumnType("time");
 
                     b.Property<string>("Status")
                         .IsRequired()
