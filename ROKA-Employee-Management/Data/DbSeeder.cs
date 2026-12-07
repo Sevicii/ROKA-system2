@@ -13,8 +13,6 @@ namespace ROKA_Employee_Management.Data
     {
         public static async Task SeedAsync(AppDbContext db)
         {
-            await BackfillOvertimeTimesAsync(db);
-
             if (await db.Employees.AnyAsync()) return;
 
             var alex = new Employee { FullName = "Alex Morgan", Email = "alex.morgan@gmail.com", DailyRate = 800 };
@@ -82,31 +80,6 @@ namespace ROKA_Employee_Management.Data
                       "Please file undertime requests at least a day ahead."),
                 Hours(RequestType.Overtime, D(5, 19), 2.5m, "Client deployment support", T(5, 19), RequestStatus.Pending)
             );
-
-            await db.SaveChangesAsync();
-            await BackfillOvertimeTimesAsync(db);
-        }
-
-        /// <summary>
-        /// Overtime requests need a start and end time. Rows made before those columns existed
-        /// (and the sample rows above) get an 18:00 start and end = start + their hours.
-        /// </summary>
-        private static async Task BackfillOvertimeTimesAsync(AppDbContext db)
-        {
-            var untimed = await db.EmployeeRequests
-                .Where(r => r.Type == RequestType.Overtime && r.StartTime == null)
-                .ToListAsync();
-            if (untimed.Count == 0) return;
-
-            foreach (var r in untimed)
-            {
-                var start = r.StartDate.ToDateTime(new TimeOnly(18, 0));
-                var end = start.AddMinutes((double)((r.Hours ?? 0) * 60));
-
-                r.StartTime = TimeOnly.FromDateTime(start);
-                r.EndDate = DateOnly.FromDateTime(end);
-                r.EndTime = TimeOnly.FromDateTime(end);
-            }
 
             await db.SaveChangesAsync();
         }
