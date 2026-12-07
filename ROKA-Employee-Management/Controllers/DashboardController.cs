@@ -1,17 +1,25 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
+using ROKA_Employee_Management.Models;
 using ROKA_Employee_Management.Services;
 
 namespace ROKA_Employee_Management.Controllers
 {
     // Add [Authorize] here once cookie authentication is wired up in AccountController.
-    public class DashboardController : EmployeeControllerBase
+    public class DashboardController : Controller
     {
         private readonly IDashboardService _dashboard;
+        private readonly IMyRequestService _myRequests;
+        private readonly IConfiguration _config;
+        private readonly IWebHostEnvironment _env;
 
-        public DashboardController(IDashboardService dashboard, IConfiguration config, IWebHostEnvironment env)
-            : base(config, env)
+        public DashboardController(IDashboardService dashboard, IMyRequestService myRequests,
+            IConfiguration config, IWebHostEnvironment env)
         {
             _dashboard = dashboard;
+            _myRequests = myRequests;
+            _config = config;
+            _env = env;
         }
 
         // GET: /Dashboard
@@ -28,6 +36,19 @@ namespace ROKA_Employee_Management.Controllers
             return View("Dashboard", model);
         }
 
+        // A requester may edit or delete their own request only while it is
+        // Pending (workflow page 2). Approved and Rejected requests are read-only.
+
+        // POST: /Dashboard/UpdateRequest   (called by dashboard.js)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateRequest(RequestEditInput input)
+        {
+            if (!TryGetEmployeeId(out var employeeId)) return Unauthorized();
+
+            return ToResponse(await _myRequests.EditAsync(employeeId, input));
+        }
+
         // POST: /Dashboard/DeleteRequest   (called by dashboard.js)
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -35,31 +56,34 @@ namespace ROKA_Employee_Management.Controllers
         {
             if (!TryGetEmployeeId(out var employeeId)) return Unauthorized();
 
-            return ToResponse(await _dashboard.DeleteRequestAsync(employeeId, requestId));
+            return ToResponse(await _myRequests.DeleteAsync(employeeId, requestId));
         }
 
-        // POST: /Dashboard/UpdateRequest   (called by dashboard.js)
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> UpdateRequest(string requestId, string reason)
-        {
-            if (!TryGetEmployeeId(out var employeeId)) return Unauthorized();
+        // ------------------------------------------------------------------
 
-            return ToResponse(await _dashboard.UpdateReasonAsync(employeeId, requestId, reason));
+        private IActionResult ToResponse(ChangeResult result)
+        {
+            var body = new { message = result.Message };
+            return result.Outcome switch
+            {
+                ChangeOutcome.Success => Json(body),
+                ChangeOutcome.NotFound => NotFound(body),
+                ChangeOutcome.Conflict => Conflict(body),
+                _ => BadRequest(body)
+            };
         }
 
-        private IActionResult ToResponse(ServiceResult result)
+        /// <summary>
+        /// Who is signed in? Once AccountController signs users in with cookie authentication,
+        /// put the employee's Id in a ClaimTypes.NameIdentifier claim and this just works.
+        /// While developing (no login yet) it falls back to "Dev:EmployeeId" from appsettings.json.
+        /// In production an unauthenticated visitor is sent to the login page.
+        /// </summary>
+        private bool TryGetEmployeeId(out int employeeId)
         {
-            if (result.Success)
-                return Json(new { success = true, reason = result.Value });
-
-            if (result.Outcome == ServiceOutcome.NotFound)
-                return NotFound(new { message = result.Message });
-
-            if (result.Outcome == ServiceOutcome.Conflict)
-                return Conflict(new { message = result.Message });
-
-            return BadRequest(new { message = result.Message });
+            var id = PortalIdentity.EmployeeId(HttpContext, _env, _config);
+            employeeId = id ?? 0;
+            return id.HasValue;
         }
     }
 }

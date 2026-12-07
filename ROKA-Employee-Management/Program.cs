@@ -7,23 +7,38 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 
-// Database (connection string is in appsettings.json -> ConnectionStrings:DefaultConnection)
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+// Lab workflow: configure DefaultConnection, then run Update-Database.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
+
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    // Retries transient failures such as a lost connection. Code that opens its own
+    // transaction must run it through db.Database.CreateExecutionStrategy().
+    options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString),
+        mysql => mysql.EnableRetryOnFailure()));
 
 builder.Services.AddScoped<IDashboardService, DashboardService>();
-builder.Services.AddScoped<ILeaveRequestService, LeaveRequestService>();
+builder.Services.AddScoped<IMyRequestService, MyRequestService>();
+builder.Services.AddScoped<RequestSubmissionService>();
+builder.Services.AddScoped<ManagerReviewService>();
 
 var app = builder.Build();
 
-// DEVELOPMENT ONLY: create / update the database and add sample data if it is empty.
-// (Run "Add-Migration" once first - see the setup steps.)
-if (app.Environment.IsDevelopment())
+// DEVELOPMENT ONLY: add demo data when the database is empty.
+if (app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Dev:SeedDemoData"))
 {
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await db.Database.MigrateAsync();
-    await DbSeeder.SeedAsync(db);
+    var logger = app.Services.GetRequiredService<ILogger<Program>>();
+    try
+    {
+        await DbSeeder.SeedAsync(connectionString);
+    }
+    catch (Exception ex)
+    {
+        if (DatabaseRuleErrors.TryGetMessage(ex, out var rule))
+            logger.LogError("Demo data was rejected by a database rule: {Rule}", rule);
+        else
+            logger.LogError(ex, "Could not seed the database. Run Update-Database first.");
+    }
 }
 
 // Configure the HTTP request pipeline.
@@ -43,7 +58,7 @@ app.MapStaticAssets();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Account}/{action=Login}/{id?}")
+    pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
 app.Run();
