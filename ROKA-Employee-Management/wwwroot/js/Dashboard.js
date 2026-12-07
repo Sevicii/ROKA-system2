@@ -427,4 +427,71 @@
         else if (action === "edit") openEdit(row);
         else if (action === "delete") openDelete(row);
     });
+
+    /* =========================================================
+       Sort button (re-orders the rows already on the page)
+       ========================================================= */
+    var sortWrap = byId("dash-sort");
+    var sortButton = byId("dash-sort-button");
+    var sortMenu = byId("dash-sort-menu");
+
+    function dataRows() {
+        return Array.prototype.slice.call(tbody.querySelectorAll("tr[data-request-id]"));
+    }
+
+    // Remember the order the server sent (newest first) so every sort can fall back to it.
+    dataRows().forEach(function (row, i) { row.setAttribute("data-order", String(i)); });
+
+    function orderOf(row) { return parseInt(row.getAttribute("data-order"), 10); }
+
+    var STATUS_RANK = { Pending: 0, Approved: 1, Rejected: 2 };
+
+    var SORTERS = {
+        newest: function (a, b) { return orderOf(a) - orderOf(b); },
+        oldest: function (a, b) { return orderOf(b) - orderOf(a); },
+        status: function (a, b) {
+            return (STATUS_RANK[a.getAttribute("data-status")] - STATUS_RANK[b.getAttribute("data-status")]) ||
+                (orderOf(a) - orderOf(b));
+        },
+        type: function (a, b) {
+            return a.getAttribute("data-type").localeCompare(b.getAttribute("data-type")) ||
+                (orderOf(a) - orderOf(b));
+        }
+    };
+
+    function setSortMenu(open) {
+        sortMenu.hidden = !open;
+        sortButton.setAttribute("aria-expanded", String(open));
+    }
+
+    function applySort(key) {
+        dataRows().sort(SORTERS[key]).forEach(function (row) { tbody.appendChild(row); });
+
+        Array.prototype.forEach.call(sortMenu.querySelectorAll("[data-sort]"), function (item) {
+            item.setAttribute("aria-checked", String(item.getAttribute("data-sort") === key));
+        });
+    }
+
+    if (sortWrap && sortButton && sortMenu) {
+        sortButton.addEventListener("click", function () { setSortMenu(sortMenu.hidden); });
+
+        sortMenu.addEventListener("click", function (event) {
+            var item = event.target.closest("[data-sort]");
+            if (!item) return;
+            applySort(item.getAttribute("data-sort"));
+            setSortMenu(false);
+            sortButton.focus();
+        });
+
+        document.addEventListener("click", function (event) {
+            if (!sortMenu.hidden && !sortWrap.contains(event.target)) setSortMenu(false);
+        });
+
+        document.addEventListener("keydown", function (event) {
+            if (event.key === "Escape" && !sortMenu.hidden) {
+                setSortMenu(false);
+                sortButton.focus();
+            }
+        });
+    }
 })();
