@@ -17,9 +17,9 @@ namespace ROKA_Employee_Management.Services
     /// </summary>
     public class DashboardService : IDashboardService
     {
-        private readonly AppDbContext _db;
+        private readonly ApplicationDbContext _db;
 
-        public DashboardService(AppDbContext db)
+        public DashboardService(ApplicationDbContext db)
         {
             _db = db;
         }

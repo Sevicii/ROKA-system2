@@ -1,10 +1,10 @@
-﻿using ROKA_Employee_Management.Models;
+using ROKA_Employee_Management.Models;
 
 namespace ROKA_Employee_Management.Models.Entities
 {
-    // Entity classes for the tables in Database/roka_schema_mysql.sql.
-    // Column names, keys and rules live in AppDbContext and in the SQL script;
-    // the database (CHECK constraints and triggers) is the final authority.
+    // Entity classes used by EF Core migrations.
+    // Column names, keys and constraints live in ApplicationDbContext;
+    // the WorkflowRules migration installs the database triggers and views.
 
     public enum RecordStatus
     {

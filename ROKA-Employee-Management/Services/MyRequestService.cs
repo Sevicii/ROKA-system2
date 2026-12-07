@@ -45,9 +45,9 @@ namespace ROKA_Employee_Management.Services
         private const string NotPendingMessage =
             "This request has already been reviewed, so it can no longer be edited or deleted.";
 
-        private readonly AppDbContext _db;
+        private readonly ApplicationDbContext _db;
 
-        public MyRequestService(AppDbContext db)
+        public MyRequestService(ApplicationDbContext db)
         {
             _db = db;
         }

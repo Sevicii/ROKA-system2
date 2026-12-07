@@ -7,15 +7,10 @@ using ROKA_Employee_Management.Models.Entities;
 
 namespace ROKA_Employee_Management.Data
 {
-    /// <summary>
-    /// Maps the MySQL schema in Database/roka_schema_mysql.sql.
-    /// That script owns the schema (tables, CHECK constraints, triggers,
-    /// procedures and views). Create the database from it; do not use EF Core
-    /// migrations, because they cannot create the triggers the workflow relies on.
-    /// </summary>
-    public class AppDbContext : DbContext
+    // EF Core model: migrations create tables, keys, constraints and workflow objects.
+    public partial class ApplicationDbContext : DbContext
     {
-        public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
         {
         }
 
@@ -37,25 +32,11 @@ namespace ROKA_Employee_Management.Data
             role => role == AccessRole.SuperAdmin ? "Super Admin" : role.ToString(),
             value => value == "Super Admin" ? AccessRole.SuperAdmin : Enum.Parse<AccessRole>(value));
 
-        // MySql.EntityFrameworkCore writes DateOnly but cannot read it back from a DATE
-        // column, so DateOnly values travel as DateTime.
-        private sealed class DateOnlyConverter : ValueConverter<DateOnly, DateTime>
-        {
-            public DateOnlyConverter() : base(
-                d => d.ToDateTime(TimeOnly.MinValue),
-                dt => DateOnly.FromDateTime(dt))
-            {
-            }
-        }
-
-        protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
-        {
-            configurationBuilder.Properties<DateOnly>().HaveConversion<DateOnlyConverter>().HaveColumnType("date");
-        }
-
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            modelBuilder.HasCharSet("utf8mb4").UseCollation("utf8mb4_0900_ai_ci");
+            ConfigureDatabaseRules(modelBuilder);
 
             modelBuilder.Entity<Department>(e =>
             {
@@ -125,7 +106,7 @@ namespace ROKA_Employee_Management.Data
                 e.Property(x => x.CarryoverDays).HasColumnName("carryover_days");
                 e.Property(x => x.AdjustmentDays).HasColumnName("adjustment_days");
                 DatabaseOwned(e.Property(x => x.ApprovedDays).HasColumnName("approved_days")
-                    .ValueGeneratedOnAddOrUpdate());
+                    .HasDefaultValue(0).ValueGeneratedOnAddOrUpdate());
                 e.Ignore(x => x.TotalCreditDays);
                 e.Ignore(x => x.RemainingDays);
 
@@ -148,7 +129,7 @@ namespace ROKA_Employee_Management.Data
                 e.Property(x => x.RequestedDays).HasColumnName("requested_days")
                     .HasComputedColumnSql("DATEDIFF(end_date, start_date) + 1", stored: false);
                 DatabaseOwned(e.Property(x => x.WagePerDayApplied).HasColumnName("wage_per_day_applied")
-                    .HasPrecision(12, 2).ValueGeneratedOnAdd());
+                    .HasPrecision(12, 2).HasDefaultValue(0m).ValueGeneratedOnAdd());
                 e.Property(x => x.LeaveAllowance).HasColumnName("leave_allowance").HasPrecision(18, 2)
                     .HasComputedColumnSql("requested_days * wage_per_day_applied", stored: false);
                 e.Property(x => x.Reason).HasColumnName("reason").IsRequired();

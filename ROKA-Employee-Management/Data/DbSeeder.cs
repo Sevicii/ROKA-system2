@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 using ROKA_Employee_Management.Models;
 using ROKA_Employee_Management.Models.Entities;
 
@@ -9,7 +9,7 @@ namespace ROKA_Employee_Management.Data
 {
     /// <summary>
     /// DEVELOPMENT ONLY. Adds demo data to an empty database created from
-    /// Database/roka_schema_mysql.sql. Only the first Super Admin uses
+    /// EF Core migrations. Only the first Super Admin uses
     /// controlled setup mode; everything else goes through the normal database
     /// rules, so the demo data is valid by construction.
     ///
@@ -19,12 +19,12 @@ namespace ROKA_Employee_Management.Data
     {
         public static async Task SeedAsync(string connectionString)
         {
-            // Controlled setup mode is a MySQL session variable. MySql.Data only allows
+            // Controlled setup mode is a MySQL session variable. MySqlConnector only allows
             // user variables when AllowUserVariables is on, so seeding uses its own
             // connection instead of turning that on for the whole application.
             var builder = new MySqlConnectionStringBuilder(connectionString) { AllowUserVariables = true };
-            var options = new DbContextOptionsBuilder<AppDbContext>().UseMySQL(builder.ConnectionString).Options;
-            await using var db = new AppDbContext(options);
+            var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseMySql(builder.ConnectionString, ServerVersion.AutoDetect(builder.ConnectionString)).Options;
+            await using var db = new ApplicationDbContext(options);
 
             if (await db.Employees.AnyAsync())
                 return;
@@ -38,6 +38,7 @@ namespace ROKA_Employee_Management.Data
 
             // The session variable must stay on one connection, so open it ourselves.
             await db.Database.OpenConnectionAsync();
+            await using var transaction = await db.Database.BeginTransactionAsync();
             try
             {
                 // 1. Controlled initial setup: the first Super Admin and their account.
@@ -140,6 +141,7 @@ namespace ROKA_Employee_Management.Data
                     entry.Property(nameof(LeaveRequest.ReviewedAt)).CurrentValue = (DateTime?)now;
                 }
                 await db.SaveChangesAsync();
+                await transaction.CommitAsync();
             }
             finally
             {

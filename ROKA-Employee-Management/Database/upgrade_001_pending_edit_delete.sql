@@ -1,3 +1,5 @@
+-- LEGACY REFERENCE ONLY: new installations use EF Core Update-Database.
+-- Do not run this script against the migration-managed database.
 -- =============================================================================
 -- Upgrade 001: requesters may edit or delete their own Pending requests (R3)
 --

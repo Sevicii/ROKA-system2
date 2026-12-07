@@ -81,17 +81,9 @@ namespace ROKA_Employee_Management.Controllers
         /// </summary>
         private bool TryGetEmployeeId(out int employeeId)
         {
-            if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out employeeId))
-                return true;
-
-            if (_env.IsDevelopment())
-            {
-                employeeId = _config.GetValue("Dev:EmployeeId", 1);
-                return true;
-            }
-
-            employeeId = 0;
-            return false;
+            var id = PortalIdentity.EmployeeId(HttpContext, _env, _config);
+            employeeId = id ?? 0;
+            return id.HasValue;
         }
     }
 }

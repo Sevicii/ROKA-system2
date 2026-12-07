@@ -1,4 +1,4 @@
-﻿@model ROKA_Employee_Management.Models.DashboardViewModel
+@model ROKA_Employee_Management.Models.DashboardViewModel
 @using ROKA_Employee_Management.Models
 @using System.Globalization
 @{
@@ -99,7 +99,7 @@
              data-delete-url="@Url.Action("DeleteRequest", "Dashboard")">
         <div class="dash-panel-head">
             <h2 id="dash-recent-title" class="dash-panel-title">Recent Requests</h2>
-            <a id="dash-new-request" class="dash-button" data-testid="dash-new-request" href="#">
+            <a id="dash-new-request" class="dash-button" data-testid="dash-new-request" asp-controller="Requests" asp-action="Leave">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
                 </svg>
@@ -205,106 +205,4 @@
     </div>
 </dialog>
 
-<!-- ========== View popup (details + tracker) ========== -->
-<dialog id="dash-view-dialog" class="dash-dialog" data-testid="dash-view-dialog" aria-labelledby="dash-view-title">
-    <div class="dash-dialog-card">
-        <header class="dash-dialog-head">
-            <h2 id="dash-view-title" class="dash-dialog-title">Request details</h2>
-            <button type="button" class="dash-dialog-close" data-dialog-close aria-label="Close">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-            </button>
-        </header>
-
-        <dl class="dash-details">
-            <div><dt>Request ID</dt><dd id="dash-view-id" data-testid="dash-view-id"></dd></div>
-            <div><dt>Type</dt><dd id="dash-view-type"></dd></div>
-            <div><dt>Date &amp; Duration</dt><dd id="dash-view-date"></dd></div>
-            <div><dt>Status</dt><dd id="dash-view-status"></dd></div>
-            <div class="dash-details-wide"><dt>Reason</dt><dd id="dash-view-reason"></dd></div>
-            <div id="dash-view-remarks-wrap" class="dash-details-wide" hidden>
-                <dt>Reviewer's remarks</dt><dd id="dash-view-remarks" data-testid="dash-view-remarks"></dd>
-            </div>
-        </dl>
-
-        <h3 class="dash-tracker-title">Request tracker</h3>
-        <ol id="dash-tracker" class="dash-tracker" data-testid="dash-tracker"></ol>
-
-        <footer class="dash-dialog-actions">
-            <button type="button" class="dash-button dash-button--ghost" data-dialog-close>Close</button>
-        </footer>
-    </div>
-</dialog>
-
-<!-- ========== Edit popup (Pending requests only) ========== -->
-<dialog id="dash-edit-dialog" class="dash-dialog" data-testid="dash-edit-dialog" aria-labelledby="dash-edit-title">
-    <form id="dash-edit-form" class="dash-dialog-card" novalidate>
-        <header class="dash-dialog-head">
-            <h2 id="dash-edit-title" class="dash-dialog-title">Edit request</h2>
-            <button type="button" class="dash-dialog-close" data-dialog-close aria-label="Close">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-            </button>
-        </header>
-
-        <p id="dash-edit-summary" class="dash-dialog-summary"></p>
-
-        <div id="dash-edit-leave-fields" hidden>
-            <label for="dash-edit-leave-type" class="dash-label">Leave type</label>
-            <select id="dash-edit-leave-type" class="dash-input" data-testid="dash-edit-leave-type">
-                @foreach (var t in Model.LeaveTypes)
-                {
-                    <option value="@t.Id">@t.Name</option>
-                }
-            </select>
-
-            <div class="dash-edit-grid">
-                <div>
-                    <label for="dash-edit-start-date" class="dash-label">Start date</label>
-                    <input id="dash-edit-start-date" class="dash-input" data-testid="dash-edit-start-date" type="date" />
-                </div>
-                <div>
-                    <label for="dash-edit-end-date" class="dash-label">End date</label>
-                    <input id="dash-edit-end-date" class="dash-input" data-testid="dash-edit-end-date" type="date" />
-                </div>
-            </div>
-        </div>
-
-        <div id="dash-edit-time-fields" hidden>
-            <div class="dash-edit-grid">
-                <div>
-                    <label for="dash-edit-start-at" class="dash-label">Start</label>
-                    <input id="dash-edit-start-at" class="dash-input" data-testid="dash-edit-start-at" type="datetime-local" step="60" />
-                </div>
-                <div>
-                    <label for="dash-edit-end-at" class="dash-label">End</label>
-                    <input id="dash-edit-end-at" class="dash-input" data-testid="dash-edit-end-at" type="datetime-local" step="60" />
-                </div>
-            </div>
-        </div>
-
-        <label for="dash-edit-reason" class="dash-label">Reason</label>
-        <textarea id="dash-edit-reason" class="dash-textarea" data-testid="dash-edit-reason"
-                  rows="4" maxlength="@ROKA_Employee_Management.Services.MyRequestService.MaxReasonLength"></textarea>
-        <p id="dash-edit-error" class="dash-field-error" data-testid="dash-edit-error" role="alert" hidden></p>
-
-        <footer class="dash-dialog-actions">
-            <button type="button" class="dash-button dash-button--ghost" data-dialog-close>Cancel</button>
-            <button id="dash-edit-save" type="submit" class="dash-button" data-testid="dash-edit-save">Save changes</button>
-        </footer>
-    </form>
-</dialog>
-
-<!-- ========== Delete confirmation (Pending requests only) ========== -->
-<dialog id="dash-delete-dialog" class="dash-dialog dash-dialog--small" data-testid="dash-delete-dialog" aria-labelledby="dash-delete-title">
-    <div class="dash-dialog-card">
-        <h2 id="dash-delete-title" class="dash-dialog-title">Delete this request?</h2>
-        <p id="dash-delete-text" class="dash-dialog-summary"></p>
-
-        <footer class="dash-dialog-actions">
-            <button type="button" class="dash-button dash-button--ghost" data-dialog-close>Cancel</button>
-            <button id="dash-delete-confirm" type="button" class="dash-button dash-button--danger" data-testid="dash-delete-confirm">Delete request</button>
-        </footer>
-    </div>
-</dialog>
-
-<!-- ========== Toast ========== -->
-<div id="dash-toast" class="dash-toast" data-testid="dash-toast" role="status" aria-live="polite" hidden></div>
+<partial name="_RequestDialogs" model="Model" />

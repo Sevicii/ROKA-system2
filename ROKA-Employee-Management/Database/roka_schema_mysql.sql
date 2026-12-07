@@ -1,3 +1,5 @@
+-- LEGACY REFERENCE ONLY: new installations use EF Core Update-Database.
+-- Do not run this script against the migration-managed database.
 -- =============================================================================
 -- ROKA Employee Leave, Overtime and Undertime Management System
 -- Database schema - MySQL 8.0.16 or later (CHECK constraints are enforced)

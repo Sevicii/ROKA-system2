@@ -7,25 +7,25 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 
-// Database: MySQL 8.0.16+. Create the schema with Database/roka_schema_mysql.sql
-// (EF Core migrations are not used). Keep the real connection string, including
-// the password, out of source control, e.g.:
-//   dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Port=3306;Database=roka_employee_management;User=roka_app;Password=..."
+// Lab workflow: configure DefaultConnection, then run Update-Database.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
 
-builder.Services.AddDbContext<AppDbContext>(options =>
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
     // Retries transient failures such as a lost connection. Code that opens its own
     // transaction must run it through db.Database.CreateExecutionStrategy().
-    options.UseMySQL(connectionString, mysql => mysql.EnableRetryOnFailure()));
+    options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString),
+        mysql => mysql.EnableRetryOnFailure()));
 
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IMyRequestService, MyRequestService>();
+builder.Services.AddScoped<RequestSubmissionService>();
+builder.Services.AddScoped<ManagerReviewService>();
 
 var app = builder.Build();
 
 // DEVELOPMENT ONLY: add demo data when the database is empty.
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Dev:SeedDemoData"))
 {
     var logger = app.Services.GetRequiredService<ILogger<Program>>();
     try
@@ -37,7 +37,7 @@ if (app.Environment.IsDevelopment())
         if (DatabaseRuleErrors.TryGetMessage(ex, out var rule))
             logger.LogError("Demo data was rejected by a database rule: {Rule}", rule);
         else
-            logger.LogError(ex, "Could not seed the database. Create it first with Database/roka_schema_mysql.sql.");
+            logger.LogError(ex, "Could not seed the database. Run Update-Database first.");
     }
 }
 
@@ -58,7 +58,7 @@ app.MapStaticAssets();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Account}/{action=Login}/{id?}")
+    pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
 app.Run();

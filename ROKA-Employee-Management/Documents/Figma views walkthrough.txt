@@ -1,0 +1,43 @@
+ROKA FIGMA VIEW IMPLEMENTATION
+
+Reference: imported ROKA design pQu7o6w1kn00D5AgXAZwaR, inspected through direct browser control.
+
+Added screens and routes
+- / : workforce landing page, feature cards, three-step workflow, employee/manager benefits, access call-to-action, footer.
+- /Requests/Leave : personal leave balances, request list and application form.
+- /Requests/Overtime : personal overtime totals, list and submission form.
+- /Requests/Undertime : personal undertime totals, list and submission form.
+- /Requests/History : combined personal history, type filters, sorting, decisions and detail/edit/delete dialogs.
+- /Manager : pending assigned team requests, team coverage and summary cards.
+- /Manager/Leave, /Manager/Overtime, /Manager/Undertime : assigned team review lists, status filters and sorting.
+- Manager rejection dialogs implement empty, invalid whitespace-only and valid reason states for all three request types.
+Existing login, employee dashboard and profile menu are retained and their navigation is connected.
+Reference/generated-image frames are design references, not separate application pages.
+
+How to demonstrate
+1. Run in Development and open /Requests/Leave. The development preview selector at the bottom of the sidebar switches between the seeded Employee and Manager. This is a development aid, not production authentication.
+2. As Employee, choose a leave type, dates and reason. The screen previews duration and allowance. Submit saves a Pending request to MySQL through Entity Framework.
+3. Switch to Manager. The pending request appears in the assigned team queue. View details and approve it. The database trigger updates the employee's approved leave total.
+4. Switch back to Employee. The balance and history reflect the saved decision. Finalized requests cannot be edited or deleted.
+5. Submit overtime or undertime with start/end timestamps. Duration is calculated in whole minutes. As Manager, select Reject: blank and whitespace-only reasons keep submission disabled; leaving an invalid field shows the validation message. Enter a reason and confirm. Employee history displays the remarks.
+6. Use the history type tabs, manager status tabs, search and sort to inspect records.
+
+Implementation
+- RequestSubmissionService validates form values, routes employees to an eligible direct/fallback manager and writes requests plus audit events in a transaction. Leave spanning years is split into linked yearly segments with a balance for each year.
+- ManagerReviewService checks the manager role, active account, review availability and assigned request scope. It locks the pending request before saving a decision. Existing database triggers enforce credit and workflow rules.
+- Controllers resolve the current employee; production requires an authenticated identity. The development preview cookie is honored only in Development.
+- No additional migration or PK/FK changes were required for these views; they reuse the existing migrated schema.
+
+Verified
+- Build: zero errors and warnings.
+- Existing DatabaseIntegrationSmoke checks passed, including FK enforcement, unique employee login, generated allowance, audit writes, finalized request protection and leave credit rules.
+- Direct browser inspection covered landing, employee leave/overtime/undertime/history, manager dashboard and all three manager request pages.
+- Browser test #OT-002 submitted two hours, rejected with required remarks, then verified in personal history.
+- Browser test #LV-003 submitted one vacation day at PHP800 and approved it. Available vacation balance changed from 13 to 12. These two clearly labeled demo records remain for demonstration.
+
+Scope notes
+- Attachments are visibly disabled because file storage is not implemented.
+- Request Access/contact buttons provide HR guidance; they do not create accounts or send messages. Policy buttons explain that organization-approved documents are not configured.
+- Existing sign-in remains a prototype; production authentication is a separate unfinished feature.
+- Landing miniature previews are HTML/CSS illustrations based on the inspected design, not exported Figma images. They are labeled illustrative.
+- Summary cards use the request start month. Team coverage is based on approved requests, not live attendance.
