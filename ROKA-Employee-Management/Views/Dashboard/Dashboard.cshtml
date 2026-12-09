@@ -6,8 +6,6 @@
     ViewData["Title"] = "Dashboard";
     ViewData["ActiveNav"] = "dashboard";
     ViewData["HasNotifications"] = Model.HasNotifications;
-    ViewData["EmployeeName"] = Model.EmployeeName;
-    ViewData["EmployeeEmail"] = Model.EmployeeEmail;
 
     // 0.5 stays "0.5", 10 stays "10" (always with a dot, whatever the server culture)
     string D(double d) => d.ToString("0.#", CultureInfo.InvariantCulture);
@@ -95,8 +93,8 @@
 
     <!-- ========== Recent requests ========== -->
     <section id="dash-recent" class="dash-panel dash-panel--table" data-testid="dash-recent" aria-labelledby="dash-recent-title"
-             data-update-url="@Url.Action("UpdateRequest", "Dashboard")"
-             data-delete-url="@Url.Action("DeleteRequest", "Dashboard")">
+             data-update-url="@Url.Action("Update", "Requests")"
+             data-delete-url="@Url.Action("Delete", "Requests")">
         <div class="dash-panel-head">
             <h2 id="dash-recent-title" class="dash-panel-title">Recent Requests</h2>
             <a id="dash-new-request" class="dash-button" data-testid="dash-new-request" asp-controller="Requests" asp-action="Leave">

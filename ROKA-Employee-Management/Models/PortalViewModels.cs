@@ -1,15 +1,16 @@
-using System.ComponentModel.DataAnnotations;
-using ROKA_Employee_Management.Models.Entities;
-
 namespace ROKA_Employee_Management.Models;
 
+/// <summary>
+/// What the "New request" form (and the Edit popup) sends. Leave uses dates only;
+/// Overtime / Undertime use date and time. The rules for these values are checked
+/// in Services/RequestService.cs, not here.
+/// </summary>
 public class NewRequestInput
 {
     public int? LeaveTypeId { get; set; }
     public DateTime? Start { get; set; }
     public DateTime? End { get; set; }
-    [Required, StringLength(1000)]
-    public string Reason { get; set; } = "";
+    public string? Reason { get; set; }
 }
 
 public class RequestsPageModel

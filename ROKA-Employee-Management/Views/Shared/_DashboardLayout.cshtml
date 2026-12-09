@@ -1,12 +1,13 @@
-@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
+@using System.Security.Claims
 @{
     // Each page sets: ViewData["Title"], ViewData["ActiveNav"] (dashboard | leave | overtime | undertime | history)
     var managerNav = ViewData["ManagerNav"] as bool? ?? false;
     var navController = managerNav ? "Manager" : "Requests";
     var active = ViewData["ActiveNav"] as string ?? "dashboard";
     var hasNotifications = ViewData["HasNotifications"] as bool? ?? false;
-    var employeeName = ViewData["EmployeeName"] as string ?? "Employee";
-    var employeeEmail = ViewData["EmployeeEmail"] as string ?? string.Empty;
+    // Who is logged in: read from the login cookie that AccountController created.
+    var employeeName = User.Identity?.Name ?? "Employee";
+    var employeeEmail = User.FindFirst(ClaimTypes.Email)?.Value ?? string.Empty;
 
     string NavClass(string key) => active == key ? "dash-nav-link dash-nav-link--active" : "dash-nav-link";
     string? Current(string key) => active == key ? "page" : null;
@@ -64,18 +65,9 @@
                 <img src="~/images/icons/hitory.svg" alt="" aria-hidden="true" />
                 <span>@(managerNav ? "My Requests" : "Request History")</span>
             </a>
-                    @if (HostEnvironment.IsDevelopment())
+            @if (!managerNav && User.IsInRole("Manager"))
             {
-                <form class="portal-preview" asp-controller="Preview" asp-action="Select" method="post">
-                    <label for="preview-role">Development preview</label>
-                    <select id="preview-role" name="role" aria-label="Development preview role">
-                        <option value="employee" selected="@(Context.Request.Cookies["roka-preview"] != "manager")">Employee</option>
-                        <option value="manager" selected="@(Context.Request.Cookies["roka-preview"] == "manager")">Manager</option>
-                    </select>
-                    <button type="submit">Open</button>
-                </form>
-                @if (!managerNav && Context.Request.Cookies["roka-preview"] == "manager")
-                { <a class="portal-back" asp-controller="Manager" asp-action="Index">Back to team review</a> }
+                <a class="portal-back" asp-controller="Manager" asp-action="Index">Back to team review</a>
             }
         </aside>
 

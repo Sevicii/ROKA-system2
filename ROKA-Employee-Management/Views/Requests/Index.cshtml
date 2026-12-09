@@ -6,10 +6,13 @@
     var now = DateTime.Now;
     var monthly = Model.Records.Where(r => r.StartAt.Year == now.Year && r.StartAt.Month == now.Month).ToList();
     string N(decimal value) => value.ToString("0.#", CultureInfo.InvariantCulture);
+    // Earliest selectable date / time (rule R9: no past dates). The server checks this again.
+    var minValue = now.ToString(leave ? "yyyy-MM-dd" : "yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
 }
 @Html.AntiForgeryToken()
 <main class="dash-content portal-content">
     @if (TempData["Notice"] is string notice) { <p class="portal-notice" role="status">@notice</p> }
+    @if (User.IsInRole("Manager")) { <p class="portal-notice">Your own requests are reviewed by an Admin. They stay Pending until the Admin dashboard is available.</p> }
     <div class="@(Model.IsHistory ? "portal-history" : "request-columns")">
         <div class="request-list-column">
             @if (leave)
@@ -72,9 +75,9 @@
                     }
                     <div class="@(leave ? "request-dates" : "request-times")">
                         <div><label asp-for="Input.Start" class="dash-label">@(leave ? "Start Date" : Model.Type == RequestTypes.Undertime ? "Absence Start Date & Time" : "Start Date & Time")</label>
-                            <input asp-for="Input.Start" asp-format="@(leave ? "{0:yyyy-MM-dd}" : "{0:yyyy-MM-ddTHH:mm}")" type="@(leave ? "date" : "datetime-local")" class="dash-input" step="@(leave ? "1" : "60")" required /></div>
+                            <input asp-for="Input.Start" asp-format="@(leave ? "{0:yyyy-MM-dd}" : "{0:yyyy-MM-ddTHH:mm}")" type="@(leave ? "date" : "datetime-local")" class="dash-input" step="@(leave ? "1" : "60")" min="@minValue" required /></div>
                         <div><label asp-for="Input.End" class="dash-label">@(leave ? "End Date" : Model.Type == RequestTypes.Undertime ? "Absence End Date & Time" : "End Date & Time")</label>
-                            <input asp-for="Input.End" asp-format="@(leave ? "{0:yyyy-MM-dd}" : "{0:yyyy-MM-ddTHH:mm}")" type="@(leave ? "date" : "datetime-local")" class="dash-input" step="@(leave ? "1" : "60")" required /></div>
+                            <input asp-for="Input.End" asp-format="@(leave ? "{0:yyyy-MM-dd}" : "{0:yyyy-MM-ddTHH:mm}")" type="@(leave ? "date" : "datetime-local")" class="dash-input" step="@(leave ? "1" : "60")" min="@minValue" required /></div>
                     </div>
                     <div class="request-estimate" aria-live="polite">
                         <p id="calculated-duration">Select dates to calculate duration.</p>

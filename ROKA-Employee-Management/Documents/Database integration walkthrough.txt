@@ -1,227 +1,179 @@
-ROKA database integration — Laboratory Activity 4 approach
+ROKA database integration — Dapper (login, requests and manager review)
 
-Verified on 4 December 2026: both migrations applied to local MySQL; all database
-smoke checks passed; /Dashboard/Index returned HTTP 200 and displayed Maria
-Santos, Vacation Leave and the seeded medical-check-up request. The project
-builds successfully, with one pre-existing nullable warning in
-Views/Shared/_DashboardLayout.cshtml. The temporary verification server was stopped.
+The database is used for:
+  - logging in and out
+  - Leave, Overtime and Undertime requests (file, edit, delete, track)
+  - the Manager approving or rejecting their team's requests
 
-1. What changed
+The database ONLY STORES data. It has no triggers, no stored procedures and
+no CHECK constraints. Every business rule is written in C#, in one file:
+Services/RequestService.cs (rules R1-R9, listed in section 5).
 
-The old application mapped a schema created by manually executing
-Database/roka_schema_mysql.sql and used Oracle's MySql.EntityFrameworkCore.
-The application now uses Pomelo.EntityFrameworkCore.MySql and EF Core migrations.
-The C# model defines the tables and relationships; Update-Database creates them.
-The original SQL scripts are retained as legacy references, not setup commands.
 
-The lab's Student/Students examples are adapted to ROKA's nine entities. The
-database is roka_employee_management_ef, not StudentManagementDB. The original
-roka_employee_management schema has not been deleted or imported.
+1. What is Dapper?
 
-2. Packages (lab Part III)
+Dapper is a small library that lets you write normal SQL in C#.
+You open a MySQL connection, give Dapper your SQL and the parameter values,
+and Dapper turns each result row into a C# object for you. It matches each
+column to the property with the same name, so the SQL uses aliases like
+"e.employee_id AS EmployeeId" to match the class.
 
-Microsoft.EntityFrameworkCore                9.0.12
-Microsoft.EntityFrameworkCore.Design         9.0.12
-Microsoft.EntityFrameworkCore.Tools          9.0.12
-Microsoft.EntityFrameworkCore.Relational     9.0.12
-Pomelo.EntityFrameworkCore.MySql             9.0.0
-MySqlConnector                              2.6.1
+Packages (in ROKA-Employee-Management.csproj):
 
-Pomelo 9 requires EF Core 9.x; the app still targets .NET 10. MySqlConnector
-is pinned explicitly to a patched release instead of Pomelo's older minimum.
-Provider compatibility: https://github.com/PomeloFoundation/Pomelo.EntityFrameworkCore.MySql
+  Dapper            the SQL-to-object mapper
+  MySqlConnector    the MySQL driver (MySqlConnection) Dapper talks through
+  BCrypt.Net-Next   password hashing: BCrypt.Verify(password, storedHash)
 
-3. Connection (lab Parts II and III)
+Logging in uses ASP.NET Core's built-in cookie authentication (no package).
 
-On this computer the existing connection credentials were saved in .NET User
-Secrets, under ConnectionStrings:DefaultConnection. appsettings.json contains
-the server, port and new database name, with YOUR_PASSWORD as a placeholder.
-Development configuration automatically uses User Secrets over that placeholder.
-No password is printed in this walkthrough. This does not remove passwords
-that may already exist in old Git commits.
 
-For a fresh setup on another computer, first create the empty schema in Workbench:
+2. Setting up the database (once per computer, and after schema changes)
 
-  CREATE DATABASE roka_employee_management_ef
-    CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+  a) In MySQL Workbench, open and run Database/01_create_schema.sql.
+     WARNING: it first DELETES the roka_ems database (DROP DATABASE), then
+     creates all tables and views again. Development only.
 
-Then right-click the project in Visual Studio -> Manage User Secrets and set:
+  b) Then open and run Database/02_seed_login_accounts.sql. It adds:
 
-  {
-    "ConnectionStrings:DefaultConnection":
-      "Server=localhost;Port=3306;Database=roka_employee_management_ef;User=root;Password=YOUR_PASSWORD;"
-  }
+       Manager   mark.delacruz@roka.local   Password123!   Active
+       Employee  maria.santos@roka.local    Password123!   Active   (reports to Mark)
+       Employee  juan.reyes@roka.local      Password123!   Inactive (login refused)
 
-Replace the placeholder locally. MySQL 8.0.16 or later is required. Workbench
-is the client used to inspect the database; the application connects to MySQL
-Server. For deployment, supply ConnectionStrings__DefaultConnection through
-the environment rather than relying on development User Secrets.
+     plus three leave types (Vacation 15, Sick 15, Emergency 5 days) and a
+     leave balance for every employee for this year and next year.
 
-4. DbContext (lab Part IV)
+  c) Point the app at roka_ems. Your password lives in .NET User Secrets
+     (Visual Studio: right-click the project -> Manage User Secrets):
 
-Data/ApplicationDbContext.cs replaces AppDbContext.cs. It exposes a DbSet for
-each table, such as Employees, Departments and LeaveRequests. OnModelCreating
-maps the C# properties to the existing snake_case names used in your design.
-ApplicationDbContext.Rules.cs contains the 52 CHECK constraints, supporting
-indexes, defaults and case-sensitive role/status collations.
+       {
+         "ConnectionStrings:DefaultConnection":
+           "Server=localhost;Port=3306;Database=roka_ems;User=root;Password=YOUR_PASSWORD;"
+       }
 
-Data/ApplicationDbContextFactory.cs lets Visual Studio generate migrations
-without launching the web application or connecting to the database. Applying
-migrations still requires a running MySQL server and valid credentials.
+     User Secrets override appsettings.json, which keeps only a placeholder.
 
-5. Registration (lab Part V)
+  Already had the old schema (with triggers)? Just run a) and b) again.
 
-Program.cs reads GetConnectionString("DefaultConnection") and registers:
 
-  builder.Services.AddDbContext<ApplicationDbContext>(options =>
-      options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString),
-          mysql => mysql.EnableRetryOnFailure()));
+3. What happens when someone logs in
 
-Controllers retain the existing services. DashboardService and MyRequestService
-receive ApplicationDbContext through constructor injection. This is the same
-EF database access pattern taught in the lab, with the operations grouped into
-services so controllers stay small.
+  Views/Account/Login.cshtml  ->  POST /Account/Login  ->  AccountController.Login
+     1. UserRepository.FindByEmailAsync(email)   (user_accounts JOIN employees)
+     2. BCrypt checks the password against password_hash
+     3. employee and account must both be Active
+     4. role must be Employee or Manager (others have no dashboard yet)
+     5. HttpContext.SignInAsync(...) saves a login cookie holding the
+        employee id, full name, email and role ("claims")
+     6. Redirect:  Employee -> /Dashboard     Manager -> /Manager
 
-6. Migrations (lab Part VI)
+  Log out: POST /Account/Logout deletes the cookie.
 
-The InitialCreate migration was generated from the C# model. It creates nine
-tables, their primary/foreign keys, unique indexes and CHECK constraints.
-WorkflowRules is a second migration containing the five procedures, 17 triggers
-and four views needed by your existing database design and workflow.
+  Page protection ([Authorize] on each controller):
+    DashboardController   Employee
+    ManagerController     Manager
+    RequestsController    Employee, Manager
+  Wrong role -> /Account/AccessDenied -> back to their own dashboard.
 
-Those SQL objects are a ROKA-specific extension beyond the lab's simple Students
-table: EF does not infer triggers or views from entity properties. The migration
-installs them automatically, without a separate Workbench script. The definitions
-are frozen inside the migration; editing the legacy SQL does not change them.
+  Any controller gets the logged-in employee's id from the cookie:
+    int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!)
 
-The equivalent Visual Studio Package Manager Console sequence used is:
 
-  Add-Migration InitialCreate
-  Add-Migration WorkflowRules
-  [Add the required SQL objects to WorkflowRules.Up and their drops to Down]
-  Update-Database
+4. Requests: where the data goes
 
-Both migrations already exist and have been applied on this computer. Do NOT
-generate InitialCreate again. On another machine, select ROKA as the Default
-Project and startup project, configure the connection, and run only:
+  Every action follows the same path, one layer at a time:
 
-  Update-Database
+    Page (form or JavaScript fetch)
+      -> Controller            reads the employee id, passes the data on,
+                               turns the answer into a page or JSON
+      -> RequestService        checks the rules (R1-R9); stops here with a
+                               message if a rule fails
+      -> RequestRepository     runs the SQL (Dapper), nothing else
+      -> MySQL tables
 
-For later model changes, use a NEW name, for example:
+  Employee files a request
+    Requests/Index.cshtml form  ->  POST /Requests/Create
+      -> RequestService.SubmitAsync    R1, R2, R3 or R4, R9, then R5 picks the reviewer
+      -> RequestRepository.InsertLeaveAsync / InsertTimeRequestAsync
+      -> leave_requests / overtime_requests / undertime_requests  (status 'Pending')
+    Refused? The form is shown again with the message and what was typed.
 
-  Add-Migration AddEmployeeMiddleName
-  Update-Database
+  Employee edits or deletes a Pending request (Edit / Delete popups)
+    wwwroot/js/Dashboard.js  ->  POST /Requests/Update  or  /Requests/Delete
+      -> RequestService.EditAsync / DeleteAsync      R6, then R1-R4 and R9 for edits
+      -> RequestRepository.UpdateLeaveAsync / UpdateTimeRequestAsync / DeleteAsync
+    Answer: JSON { message } with 200, 400, 404 or 409.
 
-Do not run the legacy schema script or EnsureCreated against this database.
-__EFMigrationsHistory records which migrations have already run. MySQL schema
-changes are not fully transactional: if installation is interrupted, inspect
-the partially created objects before retrying. Rollback and reapplication were
-tested successfully on the newly created disposable schema.
+  Manager approves or rejects
+    wwwroot/js/portal.js  ->  POST /Manager/Decide
+      -> RequestService.ReviewAsync    R7
+      -> RequestRepository.DecideAsync, or ApproveLeaveAsync for leave
+         (re-checks credits inside a transaction)
+      -> sets status, reviewed_by, reviewed_at, review_remarks
 
-7. Primary keys and foreign keys
+  Pages that show data
+    /Dashboard            RequestService.BuildDashboardAsync
+    /Requests/...         RequestService.BuildRequestsPageAsync
+    /Manager/...          RequestService.BuildManagerPageAsync
+    They read the views v_request_overview (all three request types in one
+    list) and v_employee_leave_balances (total / used / pending days).
 
-A PK uniquely identifies a row. An FK requires the referenced row to exist.
-HasKey defines PKs; HasOne/WithMany or HasOne/WithOne plus HasForeignKey define
-relationships. All relationships use DeleteBehavior.Restrict: referenced
-personnel and history cannot be removed through cascading deletes.
+  Leave days "used" are not stored anywhere: they are the sum of the
+  employee's Approved leave requests, calculated by v_employee_leave_balances.
 
-departments
-  PK: department_id (auto-increment)
-  FK: fallback_manager_id -> employees.employee_id (optional)
-  One fallback manager may cover multiple departments.
 
-leave_types
-  PK: leave_type_id (auto-increment)
-  No FKs. A type may be used by many balances and leave requests.
+5. The rules (all in Services/RequestService.cs)
 
-employees
-  PK: employee_id (auto-increment)
-  FK: department_id -> departments.department_id
-  FK: manager_id -> employees.employee_id (optional, self-reference)
-  One department has many employees; one manager has many direct reports.
+  R1  Active requester   The employee record AND the login account must be Active.
+  R2  Reason             Required, not blank, at most 1000 characters.
+  R3  Leave              Leave type chosen and active; start and end date given;
+                         end on or after start; both in the same calendar year
+                         (leave over New Year = two requests); a balance exists
+                         for that year; the days fit in what is still available.
+                         Pending requests do not reserve days.
+  R4  Overtime/Undertime Start and end given; end after start; whole minutes.
+  R5  Who reviews        An Employee's request goes to their manager (or the
+                         department's fallback manager). A Manager's own request
+                         gets no reviewer: it stays Pending until an Admin
+                         dashboard exists.
+  R6  Edit / Delete      Only your own request, and only while it is Pending.
+  R7  Review             Only a Manager marked available for review; only requests
+                         assigned to them; only Pending requests from Employees;
+                         never their own. Rejecting needs remarks. Approving leave
+                         checks the credits again.
+  R8  Changed meanwhile  Every UPDATE / DELETE only touches Pending rows. If nothing
+                         changed, someone reviewed it first: the answer is 409 and
+                         the page reloads.
+  R9  No past dates      A request cannot start before now: leave starts today or
+                         later; overtime / undertime start at the current minute or
+                         later. On an edit it is only checked if the start changed,
+                         so an older Pending request can still have its reason fixed.
+                         (The form's date pickers also block past dates, but the
+                         server check is the one that counts.)
 
-employee_leave_balances
-  Composite PK: (employee_id, leave_type_id, balance_year)
-  FK: employee_id -> employees.employee_id
-  FK: leave_type_id -> leave_types.leave_type_id
-  The three-part PK permits exactly one balance per employee/type/year.
 
-leave_requests
-  PK: leave_request_id (auto-increment)
-  Composite FK: (employee_id, leave_type_id, balance_year)
-    -> employee_leave_balances.(employee_id, leave_type_id, balance_year)
-  FK: employee_id -> employees.employee_id
-  FK: leave_type_id -> leave_types.leave_type_id
-  FK: assigned_reviewer_id -> employees.employee_id (optional)
-  FK: reviewed_by -> employees.employee_id (optional until decided)
-  FK: continues_leave_request_id -> leave_requests.leave_request_id (optional,
-      unique; links the next-year segment to its previous segment)
-  A matching yearly balance must exist before inserting a leave request.
+6. Where things live
 
-overtime_requests / undertime_requests
-  PK: overtime_request_id / undertime_request_id (auto-increment)
-  Each table has three FKs to employees.employee_id:
-    employee_id, assigned_reviewer_id (optional), reviewed_by (optional).
+  Program.cs                           registers the repositories, RequestService and the login cookie
+  Controllers/AccountController.cs     Login, Logout, AccessDenied
+  Controllers/DashboardController.cs   employee dashboard
+  Controllers/RequestsController.cs    request pages + Create / Update / Delete
+  Controllers/ManagerController.cs     manager pages + Decide
+  Services/RequestService.cs           ALL request rules (R1-R9) and page data
+  Services/RequestKeys.cs              "#LV-001" style ids (LV / OT / UT)
+  Data/UserRepository.cs               login SQL
+  Data/RequestRepository.cs            request SQL
+  Models/RequestOverview.cs            request row, requester info, balance row, team stats
+  Database/01_create_schema.sql        tables and views (drops and recreates roka_ems)
+  Database/02_seed_login_accounts.sql  demo accounts, leave types, balances
 
-user_accounts
-  PK: user_account_id (auto-increment)
-  FK and unique: employee_id -> employees.employee_id
-  FK: created_by_employee_id -> employees.employee_id (optional)
-  An employee can have zero or one account; every account has one employee.
 
-audit_events
-  PK: audit_event_id (auto-increment BIGINT)
-  FK: actor_employee_id -> employees.employee_id (optional)
-  entity_type/entity_id describe different record types, so entity_id is not
-  an FK to a single table. This also retains audit history after request deletion.
+7. Adding the next query (example pattern)
 
-There are 20 physical FKs. The design document describes 18: the EF model also
-has direct leave-request FKs to employees and leave_types, in addition to the
-composite balance FK. These two redundant integrity checks support the existing
-direct Employee and LeaveType navigation properties and do not change the
-business cardinality. The current SQL also has five procedures versus the four
-listed in the document; the extra procedure validates pending-request edits.
-
-Unique indexes additionally prevent duplicate employee numbers, contact emails,
-login emails, department names and leave-type names. Views are read-only query
-models configured with HasNoKey; they are not extra employee/request tables.
-
-8. Database operations (lab Part VII)
-
-The existing code already used EF for reading and editing requests. It now uses
-the new context/provider. DashboardService uses LINQ and ToListAsync to load
-MySQL data. MyRequestService loads a record by its key, checks ownership/status,
-updates tracked properties or calls Remove, and persists with SaveChangesAsync.
-Audit events are saved with the operation. The demo seeder uses Add/AddRange and
-SaveChangesAsync to create related records in one transaction.
-
-There is no need to replace legitimate List navigation properties or view-model
-lists: those represent relationships or query results, not in-memory storage.
-
-The database still computes requested_days and leave_allowance, snapshots wages,
-maintains approved_days, rejects insufficient credits, and protects final
-decisions. Active enum values are explicitly sent when creating accounts; this
-was verified after correcting EF's default-value sentinel mapping.
-
-9. Running and checking
-
-Run ROKA in Development from Visual Studio. Dev:SeedDemoData enables sample data
-only when employees are absent; set it to false if you do not want demo seeding.
-The existing dashboard development identity is employee 4 (Maria Santos).
-Refresh Workbench's Schemas panel and inspect roka_employee_management_ef.
-
-From the repository root, the repeatable integration checks are:
-
-  dotnet run --project Tests/DatabaseIntegrationSmoke
-
-The checks require the dedicated schema above. They verify migrations match
-the model, CRUD reaches MySQL, orphan FKs and duplicate accounts are refused,
-computed leave values and totals agree, pending edits create audits, finalized
-requests cannot change, and credits cannot become negative. Test edits are
-rolled back; demo records remain for the development dashboard.
-
-Existing feature limits: login is still a prototype redirect, not password
-authentication; the dashboard uses a development employee ID. Request creation
-and administrative/reviewer UI workflows are not completed by this integration.
-The reference documents describe the intended full system, not proof that every
-screen is already implemented.
+  1) Write a small class whose property names match your column aliases.
+  2) Add a method to a repository class in Data/ (see RequestRepository).
+  3) Always pass user input as parameters (@Name with new { Name = value }),
+     never by gluing strings into the SQL. That prevents SQL injection.
+  4) For INSERT / UPDATE / DELETE use connection.ExecuteAsync(sql, values).
+  5) Put any "is this allowed?" check in a service (like RequestService),
+     not in the SQL or in the controller.
+  6) Register new classes in Program.cs: builder.Services.AddScoped<YourClass>();

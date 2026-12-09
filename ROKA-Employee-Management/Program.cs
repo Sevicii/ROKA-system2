@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using ROKA_Employee_Management.Data;
 using ROKA_Employee_Management.Services;
 
@@ -7,39 +7,27 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 
-// Lab workflow: configure DefaultConnection, then run Update-Database.
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
+// Database (Dapper): UserRepository holds the SQL for the login page.
+// It reads ConnectionStrings:DefaultConnection itself (see Data/UserRepository.cs).
+builder.Services.AddScoped<UserRepository>();
 
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    // Retries transient failures such as a lost connection. Code that opens its own
-    // transaction must run it through db.Database.CreateExecutionStrategy().
-    options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString),
-        mysql => mysql.EnableRetryOnFailure()));
+// Requests (Leave / Overtime / Undertime):
+//   RequestService    = the rules (R1-R8), called by the controllers
+//   RequestRepository = the SQL, called only by RequestService
+builder.Services.AddScoped<RequestRepository>();
+builder.Services.AddScoped<RequestService>();
 
-builder.Services.AddScoped<IDashboardService, DashboardService>();
-builder.Services.AddScoped<IMyRequestService, MyRequestService>();
-builder.Services.AddScoped<RequestSubmissionService>();
-builder.Services.AddScoped<ManagerReviewService>();
+// Login cookie: after a successful login, AccountController stores who the user
+// is (id, name, email, role) in an encrypted cookie. [Authorize] pages read it.
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/Account/Login";               // not logged in -> go here
+        options.LogoutPath = "/Account/Logout";
+        options.AccessDeniedPath = "/Account/AccessDenied"; // wrong role -> go here
+    });
 
 var app = builder.Build();
-
-// DEVELOPMENT ONLY: add demo data when the database is empty.
-if (app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Dev:SeedDemoData"))
-{
-    var logger = app.Services.GetRequiredService<ILogger<Program>>();
-    try
-    {
-        await DbSeeder.SeedAsync(connectionString);
-    }
-    catch (Exception ex)
-    {
-        if (DatabaseRuleErrors.TryGetMessage(ex, out var rule))
-            logger.LogError("Demo data was rejected by a database rule: {Rule}", rule);
-        else
-            logger.LogError(ex, "Could not seed the database. Run Update-Database first.");
-    }
-}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -52,7 +40,8 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseRouting();
 
-app.UseAuthorization();
+app.UseAuthentication(); // who is this? (reads the login cookie)
+app.UseAuthorization();  // are they allowed to open this page?
 
 app.MapStaticAssets();
 
