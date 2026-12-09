@@ -105,8 +105,7 @@ body {
     transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-    .dash-nav-link img,
-    .dash-nav-link svg {
+    .dash-nav-link img {
         width: 1.375rem;
         height: 1.375rem;
         flex: none;
@@ -559,7 +558,7 @@ body {
         background: rgba(15, 63, 110, 0.08);
     }
 
-    /* Edit / Delete stay visible but locked once the manager has decided */
+    /* Edit / Delete stay visible but locked once a reviewer has decided */
     .dash-action:disabled {
         opacity: 0.3;
         filter: grayscale(1);
@@ -974,14 +973,44 @@ body {
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-    .dash-textarea:focus-visible {
+    .dash-textarea:focus-visible,
+    .dash-input:focus-visible {
         border-color: var(--roka-navy);
         box-shadow: 0 0 0 0.1875rem rgba(31, 154, 146, 0.28);
     }
 
-    .dash-textarea[aria-invalid="true"] {
+    .dash-textarea[aria-invalid="true"],
+    .dash-input[aria-invalid="true"] {
         border-color: var(--roka-danger);
     }
+
+/* Single-line fields (select, date, date-time) share the textarea look */
+.dash-input {
+    display: block;
+    width: 100%;
+    height: 3rem;
+    padding: 0 1rem;
+    font: inherit;
+    font-size: 1.0625rem;
+    color: var(--roka-text);
+    background: #fff;
+    border: 1px solid #aab6c6;
+    border-radius: 0.75rem;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dash-edit-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 1rem;
+}
+
+@media (max-width: 560px) {
+    .dash-edit-grid {
+        grid-template-columns: 1fr;
+    }
+}
 
 .dash-field-error {
     margin: 0.375rem 0 0;

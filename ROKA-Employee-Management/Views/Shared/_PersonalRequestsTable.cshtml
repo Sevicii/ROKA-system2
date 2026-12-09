@@ -1,0 +1,48 @@
+@model RequestsPageModel
+@using ROKA_Employee_Management.Services
+@{
+    var leave = Model.Type == RequestTypes.Leave;
+}
+<section id="dash-recent" class="dash-panel dash-panel--table portal-table-panel" data-update-url="@Url.Action("Update", "Requests")" data-delete-url="@Url.Action("Delete", "Requests")">
+    <div class="dash-panel-head">
+        <h2 class="dash-panel-title">@(Model.IsHistory ? "Request History Log" : "Your " + Model.Type + " Requests")</h2>
+        @if (Model.IsHistory)
+        {
+            <div class="portal-table-tools"><div class="portal-tabs" aria-label="Filter by request type">
+                @foreach (var type in new[] { "All Types", "Leave", "Overtime", "Undertime" })
+                { <button type="button" data-filter-type="@(type == "All Types" ? "" : type)" class="@(type == "All Types" ? "is-active" : "")" aria-pressed="@(type == "All Types" ? "true" : "false")">@type</button> }
+            </div><select class="portal-sort" aria-label="Sort requests"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></div>
+        }
+    </div>
+    <div class="dash-table-scroll"><table id="dash-table" class="dash-table portal-table">
+        <thead><tr><th>Request ID</th><th>@(Model.IsHistory ? "Type" : leave ? "Leave Type" : "Date")</th><th>@(leave || Model.IsHistory ? "Dates & Duration" : "Time Interval")</th>
+        @if (leave) { <th>Allowance</th> } else if (!Model.IsHistory) { <th>Duration</th> }
+        <th>Reason</th><th>Status</th>@if (Model.IsHistory) { <th>Remarks / Decision</th> }<th>Action</th></tr></thead>
+        <tbody id="dash-table-body">
+        @foreach (var r in Model.Records)
+        {
+            var key = RequestKeys.Format(r.RequestType, r.RequestId);
+            var isLeave = r.RequestType == RequestTypes.Leave;
+            var date = isLeave ? $"{r.StartAt:MMM d, yyyy} – {r.EndAt:MMM d, yyyy} ({r.RequestedDays} days)" : $"{r.StartAt:MMM d, yyyy HH:mm} – {r.EndAt:MMM d, yyyy HH:mm}";
+            <tr data-request-id="@key" data-type="@r.RequestType" data-date="@date" data-reason="@r.Reason" data-status="@r.Status"
+                data-submitted="@r.SubmittedAt.ToString("MMM d, yyyy h:mm tt")" data-reviewer="@r.ReviewerName"
+                data-reviewed="@r.ReviewedAt?.ToString("MMM d, yyyy h:mm tt")" data-remarks="@r.ReviewRemarks" data-leave-type="@r.LeaveTypeName" data-leave-type-id="@r.LeaveTypeId"
+                data-start="@(isLeave ? r.StartAt.ToString("yyyy-MM-dd") : r.StartAt.ToString("yyyy-MM-ddTHH:mm"))"
+                data-end="@(isLeave ? r.EndAt.ToString("yyyy-MM-dd") : r.EndAt.ToString("yyyy-MM-ddTHH:mm"))" data-days="@r.RequestedDays" data-sort="@r.SubmittedAt.Ticks">
+                <td><strong>@key</strong></td><td>@(Model.IsHistory ? r.RequestType : leave ? r.LeaveTypeName : r.StartAt.ToString("MMM d, yyyy"))</td>
+                <td>@(leave || Model.IsHistory ? date : $"{r.StartAt:HH:mm} – {r.EndAt:HH:mm}")</td>
+                @if (leave) { <td class="portal-money">₱@Model.Allowances.GetValueOrDefault(r.RequestId).ToString("N2")</td> }
+                else if (!Model.IsHistory) { <td>@((r.RequestedMinutes / 60m)?.ToString("0.#")) hrs / @r.RequestedMinutes mins</td> }
+                <td class="dash-cell-reason">@r.Reason</td><td><span class="dash-status dash-status--@r.Status.ToString().ToLowerInvariant()">@r.Status</span></td>
+                @if (Model.IsHistory) { <td>@(r.ReviewRemarks ?? (r.Status != RequestStatus.Pending ? "Reviewed by " + r.ReviewerName : r.AssignedReviewerName != null ? "Awaiting " + r.AssignedReviewerName : "Awaiting Admin review"))</td> }
+                <td><div class="dash-actions">
+                    <button type="button" class="dash-action" data-action="view" aria-label="View @key"><img src="~/images/icons/View_request.svg" alt="" /></button>
+                    <button type="button" class="dash-action" data-action="edit" aria-label="Edit @key" disabled="@(r.Status != RequestStatus.Pending)"><img src="~/images/icons/edit_request.svg" alt="" /></button>
+                    <button type="button" class="dash-action" data-action="delete" aria-label="Delete @key" disabled="@(r.Status != RequestStatus.Pending)"><img src="~/images/icons/Delete_request.svg" alt="" /></button>
+                </div></td>
+            </tr>
+        }
+        <tr class="portal-empty" hidden="@(Model.Records.Count > 0)"><td colspan="8" class="dash-empty">No requests match this view.</td></tr>
+        </tbody>
+    </table></div>
+</section>

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using ROKA_Employee_Management.Data;
 using ROKA_Employee_Management.Services;
 
@@ -7,25 +7,27 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 
-// Database (connection string is in appsettings.json -> ConnectionStrings:DefaultConnection)
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+// Database (Dapper): UserRepository holds the SQL for the login page.
+// It reads ConnectionStrings:DefaultConnection itself (see Data/UserRepository.cs).
+builder.Services.AddScoped<UserRepository>();
 
-builder.Services.AddScoped<IDashboardService, DashboardService>();
-builder.Services.AddScoped<ILeaveRequestService, LeaveRequestService>();
-builder.Services.AddScoped<IOvertimeRequestService, OvertimeRequestService>();
+// Requests (Leave / Overtime / Undertime):
+//   RequestService    = the rules (R1-R8), called by the controllers
+//   RequestRepository = the SQL, called only by RequestService
+builder.Services.AddScoped<RequestRepository>();
+builder.Services.AddScoped<RequestService>();
+
+// Login cookie: after a successful login, AccountController stores who the user
+// is (id, name, email, role) in an encrypted cookie. [Authorize] pages read it.
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/Account/Login";               // not logged in -> go here
+        options.LogoutPath = "/Account/Logout";
+        options.AccessDeniedPath = "/Account/AccessDenied"; // wrong role -> go here
+    });
 
 var app = builder.Build();
-
-// DEVELOPMENT ONLY: create / update the database and add sample data if it is empty.
-// (Run "Add-Migration" once first - see the setup steps.)
-if (app.Environment.IsDevelopment())
-{
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await db.Database.MigrateAsync();
-    await DbSeeder.SeedAsync(db);
-}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -38,13 +40,14 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseRouting();
 
-app.UseAuthorization();
+app.UseAuthentication(); // who is this? (reads the login cookie)
+app.UseAuthorization();  // are they allowed to open this page?
 
 app.MapStaticAssets();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Account}/{action=Login}/{id?}")
+    pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
 app.Run();

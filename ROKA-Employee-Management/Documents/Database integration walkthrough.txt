@@ -1,0 +1,179 @@
+ROKA database integration — Dapper (login, requests and manager review)
+
+The database is used for:
+  - logging in and out
+  - Leave, Overtime and Undertime requests (file, edit, delete, track)
+  - the Manager approving or rejecting their team's requests
+
+The database ONLY STORES data. It has no triggers, no stored procedures and
+no CHECK constraints. Every business rule is written in C#, in one file:
+Services/RequestService.cs (rules R1-R9, listed in section 5).
+
+
+1. What is Dapper?
+
+Dapper is a small library that lets you write normal SQL in C#.
+You open a MySQL connection, give Dapper your SQL and the parameter values,
+and Dapper turns each result row into a C# object for you. It matches each
+column to the property with the same name, so the SQL uses aliases like
+"e.employee_id AS EmployeeId" to match the class.
+
+Packages (in ROKA-Employee-Management.csproj):
+
+  Dapper            the SQL-to-object mapper
+  MySqlConnector    the MySQL driver (MySqlConnection) Dapper talks through
+  BCrypt.Net-Next   password hashing: BCrypt.Verify(password, storedHash)
+
+Logging in uses ASP.NET Core's built-in cookie authentication (no package).
+
+
+2. Setting up the database (once per computer, and after schema changes)
+
+  a) In MySQL Workbench, open and run Database/01_create_schema.sql.
+     WARNING: it first DELETES the roka_ems database (DROP DATABASE), then
+     creates all tables and views again. Development only.
+
+  b) Then open and run Database/02_seed_login_accounts.sql. It adds:
+
+       Manager   mark.delacruz@roka.local   Password123!   Active
+       Employee  maria.santos@roka.local    Password123!   Active   (reports to Mark)
+       Employee  juan.reyes@roka.local      Password123!   Inactive (login refused)
+
+     plus three leave types (Vacation 15, Sick 15, Emergency 5 days) and a
+     leave balance for every employee for this year and next year.
+
+  c) Point the app at roka_ems. Your password lives in .NET User Secrets
+     (Visual Studio: right-click the project -> Manage User Secrets):
+
+       {
+         "ConnectionStrings:DefaultConnection":
+           "Server=localhost;Port=3306;Database=roka_ems;User=root;Password=YOUR_PASSWORD;"
+       }
+
+     User Secrets override appsettings.json, which keeps only a placeholder.
+
+  Already had the old schema (with triggers)? Just run a) and b) again.
+
+
+3. What happens when someone logs in
+
+  Views/Account/Login.cshtml  ->  POST /Account/Login  ->  AccountController.Login
+     1. UserRepository.FindByEmailAsync(email)   (user_accounts JOIN employees)
+     2. BCrypt checks the password against password_hash
+     3. employee and account must both be Active
+     4. role must be Employee or Manager (others have no dashboard yet)
+     5. HttpContext.SignInAsync(...) saves a login cookie holding the
+        employee id, full name, email and role ("claims")
+     6. Redirect:  Employee -> /Dashboard     Manager -> /Manager
+
+  Log out: POST /Account/Logout deletes the cookie.
+
+  Page protection ([Authorize] on each controller):
+    DashboardController   Employee
+    ManagerController     Manager
+    RequestsController    Employee, Manager
+  Wrong role -> /Account/AccessDenied -> back to their own dashboard.
+
+  Any controller gets the logged-in employee's id from the cookie:
+    int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!)
+
+
+4. Requests: where the data goes
+
+  Every action follows the same path, one layer at a time:
+
+    Page (form or JavaScript fetch)
+      -> Controller            reads the employee id, passes the data on,
+                               turns the answer into a page or JSON
+      -> RequestService        checks the rules (R1-R9); stops here with a
+                               message if a rule fails
+      -> RequestRepository     runs the SQL (Dapper), nothing else
+      -> MySQL tables
+
+  Employee files a request
+    Requests/Index.cshtml form  ->  POST /Requests/Create
+      -> RequestService.SubmitAsync    R1, R2, R3 or R4, R9, then R5 picks the reviewer
+      -> RequestRepository.InsertLeaveAsync / InsertTimeRequestAsync
+      -> leave_requests / overtime_requests / undertime_requests  (status 'Pending')
+    Refused? The form is shown again with the message and what was typed.
+
+  Employee edits or deletes a Pending request (Edit / Delete popups)
+    wwwroot/js/Dashboard.js  ->  POST /Requests/Update  or  /Requests/Delete
+      -> RequestService.EditAsync / DeleteAsync      R6, then R1-R4 and R9 for edits
+      -> RequestRepository.UpdateLeaveAsync / UpdateTimeRequestAsync / DeleteAsync
+    Answer: JSON { message } with 200, 400, 404 or 409.
+
+  Manager approves or rejects
+    wwwroot/js/portal.js  ->  POST /Manager/Decide
+      -> RequestService.ReviewAsync    R7
+      -> RequestRepository.DecideAsync, or ApproveLeaveAsync for leave
+         (re-checks credits inside a transaction)
+      -> sets status, reviewed_by, reviewed_at, review_remarks
+
+  Pages that show data
+    /Dashboard            RequestService.BuildDashboardAsync
+    /Requests/...         RequestService.BuildRequestsPageAsync
+    /Manager/...          RequestService.BuildManagerPageAsync
+    They read the views v_request_overview (all three request types in one
+    list) and v_employee_leave_balances (total / used / pending days).
+
+  Leave days "used" are not stored anywhere: they are the sum of the
+  employee's Approved leave requests, calculated by v_employee_leave_balances.
+
+
+5. The rules (all in Services/RequestService.cs)
+
+  R1  Active requester   The employee record AND the login account must be Active.
+  R2  Reason             Required, not blank, at most 1000 characters.
+  R3  Leave              Leave type chosen and active; start and end date given;
+                         end on or after start; both in the same calendar year
+                         (leave over New Year = two requests); a balance exists
+                         for that year; the days fit in what is still available.
+                         Pending requests do not reserve days.
+  R4  Overtime/Undertime Start and end given; end after start; whole minutes.
+  R5  Who reviews        An Employee's request goes to their manager (or the
+                         department's fallback manager). A Manager's own request
+                         gets no reviewer: it stays Pending until an Admin
+                         dashboard exists.
+  R6  Edit / Delete      Only your own request, and only while it is Pending.
+  R7  Review             Only a Manager marked available for review; only requests
+                         assigned to them; only Pending requests from Employees;
+                         never their own. Rejecting needs remarks. Approving leave
+                         checks the credits again.
+  R8  Changed meanwhile  Every UPDATE / DELETE only touches Pending rows. If nothing
+                         changed, someone reviewed it first: the answer is 409 and
+                         the page reloads.
+  R9  No past dates      A request cannot start before now: leave starts today or
+                         later; overtime / undertime start at the current minute or
+                         later. On an edit it is only checked if the start changed,
+                         so an older Pending request can still have its reason fixed.
+                         (The form's date pickers also block past dates, but the
+                         server check is the one that counts.)
+
+
+6. Where things live
+
+  Program.cs                           registers the repositories, RequestService and the login cookie
+  Controllers/AccountController.cs     Login, Logout, AccessDenied
+  Controllers/DashboardController.cs   employee dashboard
+  Controllers/RequestsController.cs    request pages + Create / Update / Delete
+  Controllers/ManagerController.cs     manager pages + Decide
+  Services/RequestService.cs           ALL request rules (R1-R9) and page data
+  Services/RequestKeys.cs              "#LV-001" style ids (LV / OT / UT)
+  Data/UserRepository.cs               login SQL
+  Data/RequestRepository.cs            request SQL
+  Models/RequestOverview.cs            request row, requester info, balance row, team stats
+  Database/01_create_schema.sql        tables and views (drops and recreates roka_ems)
+  Database/02_seed_login_accounts.sql  demo accounts, leave types, balances
+
+
+7. Adding the next query (example pattern)
+
+  1) Write a small class whose property names match your column aliases.
+  2) Add a method to a repository class in Data/ (see RequestRepository).
+  3) Always pass user input as parameters (@Name with new { Name = value }),
+     never by gluing strings into the SQL. That prevents SQL injection.
+  4) For INSERT / UPDATE / DELETE use connection.ExecuteAsync(sql, values).
+  5) Put any "is this allowed?" check in a service (like RequestService),
+     not in the SQL or in the controller.
+  6) Register new classes in Program.cs: builder.Services.AddScoped<YourClass>();

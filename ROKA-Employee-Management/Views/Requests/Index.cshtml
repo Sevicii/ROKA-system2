@@ -1,0 +1,101 @@
+@model RequestsPageModel
+@using System.Globalization
+@{
+    Layout = "_DashboardLayout";
+    var leave = Model.Type == RequestTypes.Leave;
+    var now = DateTime.Now;
+    var monthly = Model.Records.Where(r => r.StartAt.Year == now.Year && r.StartAt.Month == now.Month).ToList();
+    string N(decimal value) => value.ToString("0.#", CultureInfo.InvariantCulture);
+    // Earliest selectable date / time (rule R9: no past dates). The server checks this again.
+    var minValue = now.ToString(leave ? "yyyy-MM-dd" : "yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
+}
+@Html.AntiForgeryToken()
+<main class="dash-content portal-content">
+    @if (TempData["Notice"] is string notice) { <p class="portal-notice" role="status">@notice</p> }
+    @if (User.IsInRole("Manager")) { <p class="portal-notice">Your own requests are reviewed by an Admin. They stay Pending until the Admin dashboard is available.</p> }
+    <div class="@(Model.IsHistory ? "portal-history" : "request-columns")">
+        <div class="request-list-column">
+            @if (leave)
+            {
+                <section class="dash-panel summary-panel">
+                    <h2 class="dash-panel-title">Your Leave Balance</h2>
+                    <div class="portal-cards">
+                    @for (var i = 0; i < Model.Dashboard.LeaveBalances.Count; i++)
+                    {
+                        var b = Model.Dashboard.LeaveBalances[i];
+                        <article class="portal-card tone-@(i % 3)">
+                            <div class="portal-card-label"><img src="~/images/icons/@(i % 3 == 2 ? "warning_triangle.svg" : "calendar.svg")" alt="" />@b.Name</div>
+                            <strong>@b.Available/@b.Total Days Left</strong>
+                            <small>@now.Year balance · @b.PendingDays days pending</small>
+                        </article>
+                    }
+                    @if (Model.Dashboard.LeaveBalances.Count == 0) { <p class="dash-empty">No leave balances configured for this year. Contact HR.</p> }
+                    </div>
+                </section>
+            }
+            else
+            {
+                <section class="@(Model.IsHistory ? "" : "dash-panel summary-panel")" aria-label="Request summary">
+                    @if (!Model.IsHistory) { <h2 class="dash-panel-title">@Model.Type Summary</h2> }
+                    <div class="portal-cards">
+                        <article class="portal-card tone-0">
+                            <div class="portal-card-label"><img src="~/images/icons/@(Model.IsHistory ? "hitory.svg" : "Overtime_Requests.svg")" alt="" />@(Model.IsHistory ? "Total Requests (Mo)" : Model.Type + " This Month")</div>
+                            <strong>@(Model.IsHistory ? monthly.Count + " Requests" : N(monthly.Sum(r => (r.RequestedMinutes ?? 0) / 60m)) + " hrs")</strong>
+                            <small>Current calendar month</small>
+                        </article>
+                        <article class="portal-card tone-1">
+                            <div class="portal-card-label"><img src="~/images/icons/clock.svg" alt="" />@(Model.IsHistory ? "Approved This Month" : "Pending " + Model.Type)</div>
+                            <strong>@(Model.IsHistory ? monthly.Count(r => r.Status == RequestStatus.Approved) + " Approved" : Model.Records.Count(r => r.Status == RequestStatus.Pending) + " Requests")</strong>
+                            <small>@(Model.IsHistory ? "Completed reviews" : "Awaiting review")</small>
+                        </article>
+                        <article class="portal-card tone-2">
+                            <div class="portal-card-label"><img src="~/images/icons/hitory.svg" alt="" />@(Model.IsHistory ? "Rejected / Pending (Mo)" : "Approved Hours (Mo)")</div>
+                            <strong>@(Model.IsHistory ? monthly.Count(r => r.Status != RequestStatus.Approved) + " Records" : N(monthly.Where(r => r.Status == RequestStatus.Approved).Sum(r => (r.RequestedMinutes ?? 0) / 60m)) + " hrs")</strong>
+                            <small>@(Model.IsHistory ? "Awaiting or declined" : "Approved this month")</small>
+                        </article>
+                    </div>
+                </section>
+            }
+            <partial name="_PersonalRequestsTable" model="Model" />
+        </div>
+        @if (!Model.IsHistory)
+        {
+            <section class="dash-panel request-form-panel" aria-labelledby="request-form-title">
+                <h2 id="request-form-title" class="dash-panel-title">@(leave ? "New Leave Application" : "New " + Model.Type + " Request")</h2>
+                <form id="new-request-form" asp-controller="Requests" asp-action="Create" method="post" data-kind="@Model.Type" data-wage="@Model.WagePerDay.ToString(CultureInfo.InvariantCulture)">
+                    <input type="hidden" name="type" value="@Model.Type" />
+                    <div asp-validation-summary="All" class="portal-errors" role="alert"></div>
+                    @if (leave)
+                    {
+                        <label asp-for="Input.LeaveTypeId" class="dash-label">Leave Type</label>
+                        <select asp-for="Input.LeaveTypeId" class="dash-input" required>
+                            <option value="">Choose a leave type</option>
+                            @foreach (var t in Model.Dashboard.LeaveTypes) { <option value="@t.Id">@t.Name</option> }
+                        </select>
+                    }
+                    <div class="@(leave ? "request-dates" : "request-times")">
+                        <div><label asp-for="Input.Start" class="dash-label">@(leave ? "Start Date" : Model.Type == RequestTypes.Undertime ? "Absence Start Date & Time" : "Start Date & Time")</label>
+                            <input asp-for="Input.Start" asp-format="@(leave ? "{0:yyyy-MM-dd}" : "{0:yyyy-MM-ddTHH:mm}")" type="@(leave ? "date" : "datetime-local")" class="dash-input" step="@(leave ? "1" : "60")" min="@minValue" required /></div>
+                        <div><label asp-for="Input.End" class="dash-label">@(leave ? "End Date" : Model.Type == RequestTypes.Undertime ? "Absence End Date & Time" : "End Date & Time")</label>
+                            <input asp-for="Input.End" asp-format="@(leave ? "{0:yyyy-MM-dd}" : "{0:yyyy-MM-ddTHH:mm}")" type="@(leave ? "date" : "datetime-local")" class="dash-input" step="@(leave ? "1" : "60")" min="@minValue" required /></div>
+                    </div>
+                    <div class="request-estimate" aria-live="polite">
+                        <p id="calculated-duration">Select dates to calculate duration.</p>
+                        @if (leave) { <p class="allowance-line">Estimated Leave Allowance: <strong id="calculated-allowance">—</strong></p><small>₱@Model.WagePerDay.ToString("N2") daily rate. Final allowance is saved at submission.</small> }
+                        else { <small>Ensure times are exact. Use whole minutes.</small> }
+                    </div>
+                    <label asp-for="Input.Reason" class="dash-label">Reason</label>
+                    <textarea asp-for="Input.Reason" class="dash-textarea" rows="5" maxlength="1000" required placeholder="@(leave ? "e.g. Planned family vacation" : Model.Type == RequestTypes.Overtime ? "e.g. Client deployment support or system maintenance" : "e.g. Medical checkup or early shift departure")"></textarea>
+                    @if (leave)
+                    {
+                        <label class="dash-label" for="request-attachment">File Attachment (optional)</label>
+                        <input id="request-attachment" class="dash-input" type="file" disabled aria-describedby="attachment-note" />
+                        <small id="attachment-note" class="field-hint">Attachments are not supported yet. Provide supporting documents to HR directly.</small>
+                    }
+                    <div class="request-form-actions"><button type="submit" class="dash-button">@(leave ? "Submit Application" : "Submit Request")</button><button type="reset" class="dash-button dash-button--ghost">Cancel</button></div>
+                </form>
+            </section>
+        }
+    </div>
+</main>
+<partial name="_RequestDialogs" model="Model.Dashboard" />
