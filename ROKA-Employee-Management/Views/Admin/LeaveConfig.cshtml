@@ -1,0 +1,309 @@
+﻿@model LeaveConfigViewModel
+@using ROKA_Employee_Management.Models
+@{
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    ViewData["Title"] = "Leave Configuration";
+    ViewData["Subtitle"] = "HR Admin · Leave Types, Annual Balances, Carryover & Signed Adjustments";
+    ViewData["ActiveNav"] = "leaveconfig";
+    ViewData["SearchPlaceholder"] = "Search leave rules, policies, entitlements...";
+    ViewData["HasNotifications"] = Model.HasNotifications;
+    ViewData["PendingCount"] = Model.PendingAdminReview;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/leaveconfig.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script src="~/js/leaveconfig.js" asp-append-version="true"></script>
+}
+
+@* Anti-forgery token read by leaveconfig.js for the add / edit / status calls *@
+@Html.AntiForgeryToken()
+
+<main id="dash-content" class="dash-content admin-content lc-content">
+
+    <div class="lc-actions">
+        <button id="lc-add-button" type="button" class="dash-button lc-add-button" data-testid="lc-add-button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            Add Leave Type
+        </button>
+    </div>
+
+    <!-- ========== Stat cards ========== -->
+    <section id="lc-stats" class="dash-stats admin-stats lc-stats" aria-label="Leave policy summary">
+
+        <article id="lc-stat-types" class="dash-stat" data-testid="lc-stat-types"
+                 title="Leave types employees can request right now (@Model.InactiveTypes inactive)">
+            <span class="dash-stat-icon dash-stat-icon--blue">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3.5" y="5" width="17" height="15.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <path d="M3.5 10h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                    <path d="M8 14h.01M12 14h.01M16 14h.01M8 17.2h.01M12 17.2h.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Configured Leave Types</p>
+                <p id="lc-stat-types-value" class="dash-stat-value" data-testid="lc-stat-types-value">@Model.ActiveTypes Active</p>
+                <p class="dash-stat-note">Single-year calendar cycle</p>
+            </div>
+        </article>
+
+        <article id="lc-stat-carryover" class="dash-stat" data-testid="lc-stat-carryover"
+                 title="There is no carryover approval workflow yet">
+            <span class="dash-stat-icon dash-stat-icon--blue">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M19.5 11A7.5 7.5 0 0 0 6.2 6.6L4 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M4 4.5V9h4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M4.5 13a7.5 7.5 0 0 0 13.3 4.4L20 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M20 19.5V15h-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Pending Carryover Approvals</p>
+                <p id="lc-stat-carryover-value" class="dash-stat-value" data-testid="lc-stat-carryover-value">@Model.PendingCarryovers @(Model.PendingCarryovers == 1 ? "Request" : "Requests")</p>
+                <p class="dash-stat-note">Year-end balance transfers</p>
+            </div>
+        </article>
+
+        <article id="lc-stat-calendar" class="dash-stat" data-testid="lc-stat-calendar"
+                 title="A leave request must stay inside one calendar year">
+            <span class="dash-stat-icon dash-stat-icon--teal">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M19.5 11A7.5 7.5 0 0 0 6.2 6.6L4 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M4 4.5V9h4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M4.5 13a7.5 7.5 0 0 0 13.3 4.4L20 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M20 19.5V15h-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Calendar Policy</p>
+                <p class="dash-stat-value">Single-Year Cycle</p>
+                <p class="dash-stat-note">Within one calendar year</p>
+            </div>
+        </article>
+
+        <article id="lc-stat-formula" class="dash-stat" data-testid="lc-stat-formula">
+            <span class="dash-stat-icon dash-stat-icon--teal">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="5" y="3" width="14" height="18" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <rect x="8" y="6" width="8" height="3.2" rx=".6" fill="none" stroke="currentColor" stroke-width="1.5" />
+                    <path d="M8.5 12.5h.01M12 12.5h.01M15.5 12.5h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01M8.5 18.2h.01M12 18.2h.01M15.5 18.2h.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Balance Formula</p>
+                <p class="dash-stat-value">Derived Credits</p>
+                <p class="dash-stat-note">Entitlement + Carryover + Adj&nbsp;−&nbsp;Approved</p>
+            </div>
+        </article>
+    </section>
+
+    <!-- ========== Policy table ========== -->
+    <section id="lc-directory" class="dash-panel lc-directory" data-testid="lc-directory" aria-labelledby="lc-directory-title"
+             data-create-url="@Url.Action("CreateLeaveType", "Admin")"
+             data-update-url="@Url.Action("UpdateLeaveType", "Admin")"
+             data-status-url="@Url.Action("SetLeaveTypeStatus", "Admin")">
+
+        <h2 id="lc-directory-title" class="dash-panel-title">Leave Policy &amp; Entitlement Rules</h2>
+
+        <div class="lc-toolbar">
+            <div class="lc-search">
+                <svg class="lc-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2" />
+                    <path d="M15.5 15.5 21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+                <input id="lc-search" class="lc-search-input" data-testid="lc-search" type="search"
+                       placeholder="Search..." aria-label="Search the leave types" />
+            </div>
+
+            <div class="lc-filters">
+                <div class="portal-tabs lc-tabs" role="group" aria-label="Filter by status">
+                    <button type="button" class="is-active" data-lc-status="all" aria-pressed="true" data-testid="lc-status-all">All Types</button>
+                    <button type="button" data-lc-status="Active" aria-pressed="false" data-testid="lc-status-active">Active</button>
+                    <button type="button" data-lc-status="Inactive" aria-pressed="false" data-testid="lc-status-inactive">Inactive</button>
+                </div>
+
+                <div id="lc-sort" class="admin-sort">
+                    <button id="lc-sort-button" class="lc-sort-button" data-testid="lc-sort-button" type="button"
+                            aria-haspopup="menu" aria-expanded="false" aria-controls="lc-sort-menu">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 7h16M7 12h10M10 17h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                        </svg>
+                        Sort
+                    </button>
+
+                    <div id="lc-sort-menu" class="admin-menu" data-testid="lc-sort-menu"
+                         role="menu" aria-labelledby="lc-sort-button" hidden>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="true" data-lc-sort="default">Active first</button>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="false" data-lc-sort="name">Name (A–Z)</button>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="false" data-lc-sort="nameDesc">Name (Z–A)</button>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="false" data-lc-sort="entitlement">Entitlement (high to low)</button>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="false" data-lc-sort="carryover">Carryover (high to low)</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="dash-table-scroll lc-table-scroll">
+            <table id="lc-table" class="dash-table lc-table" data-testid="lc-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Leave Type</th>
+                        <th scope="col">Annual Entitlement</th>
+                        <th scope="col">Carryover Rule</th>
+                        <th scope="col">Signed Adjustments</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="lc-body">
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr data-id="@r.LeaveTypeId" data-name="@r.Name" data-status="@r.StatusLabel" data-search="@r.SearchText"
+                            data-desc="@r.Description" data-pay="@r.PaidLabel" data-days="@r.EntitlementDays" data-carry="@r.MaxCarryoverDays"
+                            data-adjust="@(r.AllowAdjustments ? "true" : "false")" data-pending="@r.PendingRequests" data-total="@r.TotalRequests"
+                            data-employees="@r.EmployeesWithBalance" data-days-label="@r.EntitlementLabel" data-carry-label="@r.CarryoverLabel"
+                            data-adjust-label="@r.AdjustmentsLabel">
+                            <td class="lc-name">@r.Name</td>
+                            <td>@r.EntitlementLabel</td>
+                            <td>@r.CarryoverLabel</td>
+                            <td>@r.AdjustmentsLabel</td>
+                            <td><span class="@(r.IsActive ? "lc-status lc-status--active" : "lc-status lc-status--inactive")">@r.StatusLabel</span></td>
+                            <td>
+                                <span class="lc-actions-cell">
+                                    <button type="button" class="lc-link" data-lc-action="view" aria-label="View @r.Name">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                                            <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6" />
+                                        </svg>
+                                        View
+                                    </button>
+                                    <button type="button" class="lc-link" data-lc-action="edit" aria-label="Edit @r.Name">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M4 20l1-4.2L16.6 4.2a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.2 19 4 20Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                                            <path d="M14.5 6.5l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                                        </svg>
+                                        Edit
+                                    </button>
+                                    <button type="button" class="lc-switch" role="switch" aria-checked="@(r.IsActive ? "true" : "false")" data-lc-action="toggle"
+                                            aria-label="@(r.IsActive ? "Deactivate" : "Activate") @r.Name"></button>
+                                </span>
+                            </td>
+                        </tr>
+                    }
+                    <tr id="lc-empty" class="admin-empty" hidden="@(Model.Rows.Count > 0)">
+                        <td colspan="6"><span id="lc-empty-text">No leave types yet. Use Add Leave Type to create the first one.</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="admin-footnote">* Only Approved leave deducts credits. A leave request must stay within one calendar year, so leave that crosses Dec 31 is filed as two requests.</p>
+    </section>
+</main>
+
+<!-- ========== Add / Edit popup ========== -->
+<dialog id="lc-form-dialog" class="dash-dialog lc-dialog" data-testid="lc-form-dialog" aria-labelledby="lc-form-title">
+    <form id="lc-form" class="dash-dialog-card" novalidate autocomplete="off">
+        <header class="dash-dialog-head">
+            <h2 id="lc-form-title" class="dash-dialog-title">Add leave type</h2>
+            <button type="button" class="dash-dialog-close" data-lc-close aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </button>
+        </header>
+        <p id="lc-form-intro" class="dash-dialog-summary"></p>
+
+        <div class="lc-form-grid">
+            <div class="lc-field lc-field--wide">
+                <label class="dash-label" for="lc-name-input">Leave type name</label>
+                <input id="lc-name-input" class="lc-input" type="text" maxlength="50" autocomplete="off" data-testid="lc-name" />
+            </div>
+
+            <div class="lc-field lc-field--wide">
+                <label class="dash-label" for="lc-desc">Description <span class="lc-optional">(optional)</span></label>
+                <input id="lc-desc" class="lc-input" type="text" maxlength="255" autocomplete="off" data-testid="lc-desc" />
+            </div>
+
+            <div class="lc-field">
+                <label class="dash-label" for="lc-pay">Pay</label>
+                <select id="lc-pay" class="lc-input" data-testid="lc-pay">
+                    <option value="Paid">Paid</option>
+                    <option value="Unpaid">Unpaid</option>
+                </select>
+            </div>
+            <div class="lc-field">
+                <label class="dash-label" for="lc-days">Annual entitlement (days)</label>
+                <input id="lc-days" class="lc-input" type="number" min="0" max="365" step="1" inputmode="numeric" autocomplete="off" data-testid="lc-days" />
+            </div>
+
+            <div class="lc-field">
+                <label class="dash-label" for="lc-carry">Maximum carryover (days)</label>
+                <input id="lc-carry" class="lc-input" type="number" min="0" max="365" step="1" inputmode="numeric" autocomplete="off" data-testid="lc-carry" />
+                <p class="lc-hint">0 means No Carryover.</p>
+            </div>
+            <div class="lc-field">
+                <label class="dash-label" for="lc-adjust">Signed adjustments</label>
+                <select id="lc-adjust" class="lc-input" data-testid="lc-adjust">
+                    <option value="true">Allowed (Audited)</option>
+                    <option value="false">Not allowed</option>
+                </select>
+                <p class="lc-hint">HR can add or remove days on a balance.</p>
+            </div>
+        </div>
+
+        <p id="lc-form-note" class="lc-note"></p>
+        <p id="lc-form-error" class="dash-field-error" role="alert" hidden></p>
+
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-lc-close>Cancel</button>
+            <button id="lc-form-save" type="submit" class="dash-button" data-testid="lc-form-save">Add leave type</button>
+        </footer>
+    </form>
+</dialog>
+
+<!-- ========== View popup ========== -->
+<dialog id="lc-view-dialog" class="dash-dialog lc-dialog" data-testid="lc-view-dialog" aria-labelledby="lc-view-title">
+    <div class="dash-dialog-card">
+        <header class="dash-dialog-head">
+            <h2 id="lc-view-title" class="dash-dialog-title">Leave type details</h2>
+            <button type="button" class="dash-dialog-close" data-lc-close aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </button>
+        </header>
+        <p id="lc-view-summary" class="dash-dialog-summary"></p>
+
+        <dl class="dash-details">
+            <div><dt>Status</dt><dd id="lc-view-status"></dd></div>
+            <div><dt>Pay</dt><dd id="lc-view-pay"></dd></div>
+            <div><dt>Annual entitlement</dt><dd id="lc-view-days"></dd></div>
+            <div><dt>Carryover rule</dt><dd id="lc-view-carry"></dd></div>
+            <div><dt>Signed adjustments</dt><dd id="lc-view-adjust"></dd></div>
+            <div><dt>Employees with a balance this year</dt><dd id="lc-view-employees"></dd></div>
+            <div><dt>Requests filed</dt><dd id="lc-view-total"></dd></div>
+            <div><dt>Waiting for a decision</dt><dd id="lc-view-pending"></dd></div>
+            <div class="dash-details-wide"><dt>Description</dt><dd id="lc-view-desc"></dd></div>
+        </dl>
+
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-lc-close>Close</button>
+            <button id="lc-view-edit" type="button" class="dash-button">Edit</button>
+        </footer>
+    </div>
+</dialog>
+
+<!-- ========== Activate / deactivate confirmation ========== -->
+<dialog id="lc-confirm-dialog" class="dash-dialog" data-testid="lc-confirm-dialog" aria-labelledby="lc-confirm-title">
+    <div class="dash-dialog-card">
+        <header class="dash-dialog-head">
+            <h2 id="lc-confirm-title" class="dash-dialog-title">Deactivate leave type</h2>
+        </header>
+        <p id="lc-confirm-text" class="dash-dialog-summary"></p>
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-lc-close>Cancel</button>
+            <button id="lc-confirm-ok" type="button" class="dash-button dash-button--danger" data-testid="lc-confirm-ok">Deactivate</button>
+        </footer>
+    </div>
+</dialog>
+
+<div id="admin-toast" class="dash-toast" role="status" hidden></div>

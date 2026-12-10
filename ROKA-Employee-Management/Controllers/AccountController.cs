@@ -21,7 +21,7 @@ namespace ROKA_Employee_Management.Controllers
         public IActionResult Login()
         {
             // Already logged in? Skip the form and go to the right dashboard.
-            if (User.IsInRole("Employee") || User.IsInRole("Manager"))
+            if (User.IsInRole("Employee") || User.IsInRole("Manager") || User.IsInRole("Admin"))
                 return RedirectToDashboard();
 
             return View(new LoginViewModel());
@@ -49,7 +49,7 @@ namespace ROKA_Employee_Management.Controllers
                 return LoginFailed(model, "Your account is inactive. Contact your HR administrator.");
 
             // 4. Only Employees and Managers have a dashboard so far.
-            if (user.AccessRole != "Employee" && user.AccessRole != "Manager")
+            if (user.AccessRole != "Employee" && user.AccessRole != "Manager" && user.AccessRole != "Admin")
                 return LoginFailed(model, "There is no dashboard for your role yet.");
 
             // 5. Log in: save who they are in the login cookie. Pages read these
@@ -131,6 +131,7 @@ namespace ROKA_Employee_Management.Controllers
             {
                 "Manager" => RedirectToAction("Index", "Manager"),
                 "Employee" => RedirectToAction("Index", "Dashboard"),
+                "Admin" => RedirectToAction("Index", "Admin"),
                 _ => RedirectToAction("Login", "Account")
             };
         }

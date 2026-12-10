@@ -1,0 +1,233 @@
+﻿@model AdminDashboardViewModel
+@using ROKA_Employee_Management.Models
+@{
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    ViewData["Title"] = "Admin Dashboard";
+    ViewData["Subtitle"] = "HR Admin · Employee & Manager Management, Coverage & Direct Review";
+    ViewData["ActiveNav"] = "dashboard";
+    ViewData["HasNotifications"] = Model.HasNotifications;
+    ViewData["PendingCount"] = Model.PendingAdminReview;
+
+    // The coverage panel shows the first rows only (uncovered departments come first).
+    const int coverageRowLimit = 6;
+    var coverageRows = Model.Coverage.Take(coverageRowLimit).ToList();
+
+    // The queue panel is only a preview: the newest requests. Claiming and deciding
+    // happen on the Admin Review Queue page (Views/Admin/ReviewQueue.cshtml).
+    const int queuePreviewLimit = 5;
+    var queueRows = Model.Queue.Take(queuePreviewLimit).ToList();
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/queuepreview.css" asp-append-version="true" />
+}
+
+<main id="dash-content" class="dash-content admin-content">
+
+    <!-- ========== Stat cards ========== -->
+    <section id="admin-stats" class="dash-stats admin-stats" aria-label="Summary">
+
+        <article id="admin-stat-pending" class="dash-stat dash-stat--amber" data-testid="admin-stat-pending"
+                 title="Manager requests and requests of uncovered employees waiting for an Admin">
+            <span class="dash-stat-icon dash-stat-icon--amber"><img src="~/images/icons/clock.svg" alt="" aria-hidden="true" /></span>
+            <div>
+                <p class="dash-stat-label">Pending Admin Review</p>
+                <p id="admin-stat-pending-value" class="dash-stat-value" data-testid="admin-stat-pending-value">@Model.PendingAdminReview @(Model.PendingAdminReview == 1 ? "Request" : "Requests")</p>
+                <p class="dash-stat-note">Manager &amp; uncovered requests</p>
+            </div>
+        </article>
+
+        <article id="admin-stat-accounts" class="dash-stat dash-stat--navy" data-testid="admin-stat-accounts"
+                 title="Employees and Managers whose record and login are both Active">
+            <span class="dash-stat-icon dash-stat-icon--slate">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                    <path d="M3.5 19c0-3.2 2.5-5.3 5.5-5.3s5.5 2.1 5.5 5.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                    <circle cx="17" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8" />
+                    <path d="M16.5 14.2c2.6.2 4.5 2 4.5 4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Active Accounts</p>
+                <p id="admin-stat-accounts-value" class="dash-stat-value" data-testid="admin-stat-accounts-value">@Model.ActiveAccounts Staff</p>
+                <p class="dash-stat-note">@Model.ActiveManagers @(Model.ActiveManagers == 1 ? "Manager" : "Managers"), @Model.ActiveEmployees @(Model.ActiveEmployees == 1 ? "Employee" : "Employees")</p>
+            </div>
+        </article>
+
+        <article id="admin-stat-coverage" class="dash-stat dash-stat--teal" data-testid="admin-stat-coverage"
+                 title="Departments (teams) that have a fallback manager">
+            <span class="dash-stat-icon dash-stat-icon--teal">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 20.5V4.5A1 1 0 0 1 6 3.5h8a1 1 0 0 1 1 1v16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                    <path d="M15 9.5h3a1 1 0 0 1 1 1v10M3.5 20.5h17M8.5 7.5h2M8.5 11h2M8.5 14.5h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Department Coverage</p>
+                <p id="admin-stat-coverage-value" class="dash-stat-value" data-testid="admin-stat-coverage-value">@Model.TotalTeams @(Model.TotalTeams == 1 ? "Team" : "Teams")</p>
+                <p class="dash-stat-note">@Model.CoveredTeams covered, @Model.UncoveredTeams @(Model.UncoveredTeams == 1 ? "routes" : "route") to Admin</p>
+            </div>
+        </article>
+
+        <article id="admin-stat-carryover" class="dash-stat dash-stat--amber" data-testid="admin-stat-carryover"
+                 title="Annual leave balances waiting for a carryover decision">
+            <span class="dash-stat-icon dash-stat-icon--peach">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="4" y="5.5" width="16" height="14.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                    <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Carryover Approvals</p>
+                <p id="admin-stat-carryover-value" class="dash-stat-value" data-testid="admin-stat-carryover-value">@Model.PendingCarryovers Pending</p>
+                <p class="dash-stat-note">Annual balance reviews</p>
+            </div>
+        </article>
+    </section>
+
+    <!-- ========== Quick actions + coverage ========== -->
+    <div class="admin-row">
+
+        <section id="admin-actions" class="dash-panel admin-actions-panel" data-testid="admin-actions" aria-labelledby="admin-actions-title">
+            <h2 id="admin-actions-title" class="dash-panel-title">Admin Quick Actions</h2>
+
+            <div class="admin-actions-grid">
+                <a id="admin-action-create" class="admin-action" data-testid="admin-action-create" asp-controller="Admin" asp-action="Accounts">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+                    Create Employee / Manager
+                </a>
+                <a id="admin-action-balances" class="admin-action" data-testid="admin-action-balances" asp-controller="Admin" asp-action="LeaveConfig">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="4" y="5.5" width="16" height="14.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                        <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M9 15l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    Leave Balances &amp; Carryover
+                </a>
+                <a id="admin-action-coverage" class="admin-action" data-testid="admin-action-coverage" asp-controller="Admin" asp-action="Coverage">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                        <path d="M3.5 19c0-3.2 2.5-5.3 5.5-5.3s5.5 2.1 5.5 5.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                        <circle cx="17" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8" />
+                        <path d="M16.5 14.2c2.6.2 4.5 2 4.5 4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                    </svg>
+                    Manage Team Coverage
+                </a>
+                <a id="admin-action-audit" class="admin-action" data-testid="admin-action-audit" asp-controller="Admin" asp-action="AuditLog">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1-1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                        <path d="M14 3.5V8h4M9 12.5h6M9 16h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    View Audit Log
+                </a>
+            </div>
+        </section>
+
+        <section id="admin-coverage" class="dash-panel admin-coverage-panel" data-testid="admin-coverage" aria-labelledby="admin-coverage-title">
+            <h2 id="admin-coverage-title" class="dash-panel-title">Department Coverage &amp; Fallback Status</h2>
+
+            <div class="dash-table-scroll">
+                <table id="admin-coverage-table" class="dash-table admin-coverage-table" data-testid="admin-coverage-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Dept</th>
+                            <th scope="col">Fallback</th>
+                            <th scope="col">Direct Reports</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (coverageRows.Count == 0)
+                        {
+                            <tr><td colspan="4" class="dash-empty">No active departments yet.</td></tr>
+                        }
+                        @foreach (var d in coverageRows)
+                        {
+                            <tr data-covered="@(d.IsCovered ? "true" : "false")">
+                                <td>@d.Name</td>
+                                <td>@d.FallbackLabel</td>
+                                <td>@d.DirectReports</td>
+                                <td>
+                                    <span class="admin-coverage-status admin-coverage-status--@(d.IsCovered ? "covered" : "uncovered")">
+                                        <span class="admin-dot" aria-hidden="true"></span>@(d.IsCovered ? "Covered" : "Uncovered → Routes to Admin")
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (Model.Coverage.Count > coverageRows.Count)
+            {
+                <p class="admin-panel-note">Showing @coverageRows.Count of @Model.Coverage.Count teams · <a class="admin-link" asp-controller="Admin" asp-action="Coverage">Manage Team Coverage</a></p>
+            }
+        </section>
+    </div>
+
+    <!-- ========== Pending Admin review queue (preview) ========== -->
+    <section id="admin-queue" class="dash-panel dash-panel--table admin-queue" data-testid="admin-queue" aria-labelledby="admin-queue-title">
+        <div class="dash-panel-head admin-queue-head">
+            <div>
+                <h2 id="admin-queue-title" class="dash-panel-title">Pending Admin Review Queue</h2>
+                <p class="admin-queue-subtitle">Manager personal requests &amp; uncovered requests</p>
+            </div>
+
+            <div class="admin-queue-tools">
+                <a id="admin-queue-open-all" class="dash-button admin-queue-open-all" data-testid="admin-queue-open-all"
+                   asp-controller="Admin" asp-action="ReviewQueue">
+                    Open full queue
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </a>
+            </div>
+        </div>
+
+        <div class="dash-table-scroll">
+            <table id="admin-queue-table" class="dash-table portal-table admin-queue-table" data-testid="admin-queue-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Requester</th>
+                        <th scope="col">Role / Scope</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Request Details</th>
+                        <th scope="col">Reason</th>
+                        <th scope="col">Assigned Reviewer</th>
+                        <th scope="col" class="dash-col-action">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="admin-queue-body">
+                    @foreach (var r in queueRows)
+                    {
+                        <tr data-request-id="@r.RequestId" data-type="@r.RequestType" data-scope="@r.ScopeKey" data-claim="@r.ClaimState"
+                            data-employee="@r.RequesterName">
+                            <td><span class="employee-cell"><img src="~/images/icons/default_profile.png" alt="" />@r.RequesterName</span></td>
+                            <td>@r.ScopeLabel</td>
+                            <td>@r.RequestType</td>
+                            <td>@r.Details</td>
+                            <td class="dash-cell-reason">@r.Reason</td>
+                            <td><span class="admin-assigned admin-assigned--@r.ClaimState">@r.AssignedLabel</span></td>
+                            <td class="dash-col-action">
+                                @* A plain link: opening a request never claims it, claiming is a button on the queue page. *@
+                                <a class="admin-row-button admin-row-button--@(r.IsUnclaimed ? "claim" : r.ClaimedByMe ? "decide" : "view")"
+                                   data-admin-open="@r.RequestId" data-testid="admin-open-@r.RequestId"
+                                   href="@Url.Action("ReviewQueue", "Admin", new { request = r.RequestId })"
+                                   aria-label="Open @r.RequestId in the review queue">Open</a>
+                            </td>
+                        </tr>
+                    }
+                    <tr id="admin-queue-empty" class="admin-empty" hidden="@(queueRows.Count > 0)">
+                        <td colspan="7"><span id="admin-queue-empty-text">No requests are waiting for Admin review.</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.Queue.Count > queueRows.Count)
+        {
+            <p id="admin-queue-more" class="admin-panel-note admin-queue-more">Showing @queueRows.Count of @Model.Queue.Count pending requests · <a class="admin-link" asp-controller="Admin" asp-action="ReviewQueue">Open full queue</a></p>
+        }
+
+        <p class="admin-footnote">* HR Admin manages Employee &amp; Manager accounts only. Decisions are single-step, immutable, and logged.</p>
+    </section>
+</main>
+
+<div id="admin-toast" class="dash-toast" role="status" hidden></div>

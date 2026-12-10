@@ -1,0 +1,228 @@
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using ROKA_Employee_Management.Models;
+using ROKA_Employee_Management.Services;
+
+namespace ROKA_Employee_Management.Controllers;
+
+// Only a logged-in Admin (HR Admin) can open these pages. Anyone else is sent
+// to their own dashboard by AccountController.AccessDenied.
+// The dashboard rules (R10-R13) are in Services/AdminService.cs,
+// the account rules (R14-R20) in Services/AdminAccountService.cs,
+// the leave type rules (R21-R26) in Services/AdminLeaveConfigService.cs,
+// the team coverage rules (R28-R34) in Services/AdminCoverageService.cs,
+// the My Requests rules (R35-R39) in Services/AdminMyRequestsService.cs,
+// the Audit Log rules (R40-R44) in Services/AdminAuditLogService.cs.
+// The Admin Review Queue page (R27) reads through AdminService and uses the same Claim and Decide actions.
+[Authorize(Roles = "Admin")]
+public class AdminController : Controller
+{
+    private readonly AdminService _admin;
+    private readonly AdminAccountService _accounts;
+    private readonly AdminLeaveConfigService _leave;
+    private readonly AdminCoverageService _coverage;
+    private readonly AdminMyRequestsService _myRequests;
+    private readonly AdminAuditLogService _auditLog;
+
+    public AdminController(AdminService admin, AdminAccountService accounts, AdminLeaveConfigService leave,
+        AdminCoverageService coverage, AdminMyRequestsService myRequests, AdminAuditLogService auditLog)
+    {
+        _admin = admin;
+        _accounts = accounts;
+        _leave = leave;
+        _coverage = coverage;
+        _myRequests = myRequests;
+        _auditLog = auditLog;
+    }
+
+    private int CurrentEmployeeId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+    // GET: /Admin
+    [HttpGet]
+    public async Task<IActionResult> Index()
+    {
+        return View("Index", await _admin.BuildDashboardAsync(CurrentEmployeeId));
+    }
+
+    // POST /Admin/Claim ("Claim & Review" button, sent by wwwroot/js/admin.js)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Claim(string requestId)
+    {
+        var result = await _admin.ClaimAsync(CurrentEmployeeId, requestId);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // POST /Admin/Decide (Approve / Reject in the review popup, sent by wwwroot/js/admin.js)
+    // decision is "Approved" or "Rejected"; remarks are required for a rejection.
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Decide(string requestId, string decision, string? remarks)
+    {
+        var result = await _admin.ReviewAsync(CurrentEmployeeId, requestId, decision, remarks);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // ------------------------------------------------------------------
+    // Admin Review Queue (wired up by wwwroot/js/reviewqueue.js, which calls Claim and Decide above)
+    // ------------------------------------------------------------------
+
+    // GET: /Admin/ReviewQueue
+    [HttpGet]
+    public async Task<IActionResult> ReviewQueue()
+    {
+        return View("ReviewQueue", await _admin.BuildReviewQueueAsync(CurrentEmployeeId));
+    }
+
+    // ------------------------------------------------------------------
+    // Accounts & Profiles (the buttons are wired up by wwwroot/js/accounts.js)
+    // ------------------------------------------------------------------
+
+    // GET: /Admin/Accounts
+    [HttpGet]
+    public async Task<IActionResult> Accounts()
+    {
+        return View("Accounts", await _accounts.BuildPageAsync());
+    }
+
+    // POST /Admin/CreateAccount ("Create Account" popup)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateAccount([FromForm] AccountInput input)
+    {
+        var result = await _accounts.CreateAsync(CurrentEmployeeId, input);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // POST /Admin/UpdateAccount ("Edit" popup)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateAccount([FromForm] AccountInput input)
+    {
+        var result = await _accounts.UpdateAsync(CurrentEmployeeId, input);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // POST /Admin/SetAccountStatus (the Active / Inactive switch in the directory)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetAccountStatus(int employeeId, bool active)
+    {
+        var result = await _accounts.SetActiveAsync(CurrentEmployeeId, employeeId, active);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // ------------------------------------------------------------------
+    // Leave Configuration (the buttons are wired up by wwwroot/js/leaveconfig.js)
+    // ------------------------------------------------------------------
+
+    // GET: /Admin/LeaveConfig
+    [HttpGet]
+    public async Task<IActionResult> LeaveConfig()
+    {
+        return View("LeaveConfig", await _leave.BuildPageAsync());
+    }
+
+    // POST /Admin/CreateLeaveType ("Add Leave Type" popup)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateLeaveType([FromForm] LeaveTypeInput input)
+    {
+        var result = await _leave.CreateAsync(CurrentEmployeeId, input);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // POST /Admin/UpdateLeaveType ("Edit" popup)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateLeaveType([FromForm] LeaveTypeInput input)
+    {
+        var result = await _leave.UpdateAsync(CurrentEmployeeId, input);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // POST /Admin/SetLeaveTypeStatus (the Active / Inactive switch in the table)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetLeaveTypeStatus(int leaveTypeId, bool active)
+    {
+        var result = await _leave.SetActiveAsync(CurrentEmployeeId, leaveTypeId, active);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // ------------------------------------------------------------------
+    // Team Coverage (the buttons are wired up by wwwroot/js/coverage.js)
+    // ------------------------------------------------------------------
+
+    // GET: /Admin/Coverage
+    [HttpGet]
+    public async Task<IActionResult> Coverage()
+    {
+        return View("Coverage", await _coverage.BuildPageAsync());
+    }
+
+    // POST /Admin/PreviewCoverage (the "Review change" step of the popup: nothing is saved)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> PreviewCoverage([FromForm] CoverageInput input)
+    {
+        var (result, preview) = await _coverage.PreviewAsync(CurrentEmployeeId, input);
+        if (preview == null) return StatusCode(result.StatusCode, new { message = result.Message });
+
+        return Ok(new
+        {
+            message = preview.Title,
+            lines = preview.Lines,
+            noChange = preview.NoChange,
+            total = preview.Impact.Total,
+            toFallback = preview.Impact.ToFallback,
+            toDirectManager = preview.Impact.ToDirectManager,
+            toAdminQueue = preview.Impact.ToAdminQueue,
+            adminClaimsReleased = preview.Impact.AdminClaimsReleased
+        });
+    }
+
+    // POST /Admin/SaveCoverage ("Confirm change" in the popup)
+    // An empty fallbackManagerId removes the fallback (the team then routes to the Admin queue).
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveCoverage([FromForm] CoverageInput input)
+    {
+        var result = await _coverage.SaveAsync(CurrentEmployeeId, input);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // ------------------------------------------------------------------
+    // My Requests (the Admin's own leave, overtime and undertime; wired up by wwwroot/js/myrequests.js)
+    // ------------------------------------------------------------------
+
+    // GET: /Admin/MyRequests
+    [HttpGet]
+    public async Task<IActionResult> MyRequests()
+    {
+        return View("MyRequests", await _myRequests.BuildPageAsync(CurrentEmployeeId));
+    }
+
+    // POST /Admin/CreateMyRequest ("Submit Request" in the New Request popup)
+    // Leave sends start / end as dates ("2026-12-22"); Overtime and Undertime send "2026-12-22T18:00".
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateMyRequest(string? type, int? leaveTypeId, DateTime? start, DateTime? end, string? reason)
+    {
+        var input = new NewRequestInput { LeaveTypeId = leaveTypeId, Start = start, End = end, Reason = reason };
+        var result = await _myRequests.SubmitAsync(CurrentEmployeeId, type, input);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // ------------------------------------------------------------------
+    // Audit Log (read only: the log is append-only, there is nothing to save here)
+    // ------------------------------------------------------------------
+
+    // GET: /Admin/AuditLog
+    [HttpGet]
+    public async Task<IActionResult> AuditLog()
+    {
+        return View("AuditLog", await _auditLog.BuildPageAsync(CurrentEmployeeId));
+    }
+
+    // GET /Admin/AuditLogExport?category=decisions&q=hana ("Export CSV"; category and q are optional)
+    [HttpGet]
+    public async Task<IActionResult> AuditLogExport(string? category, string? q)
+    {
+        var result = await _auditLog.ExportAsync(CurrentEmployeeId, category, q);
+        if (!result.Ok) return StatusCode(result.StatusCode, result.Message);
+
+        Response.Headers["Cache-Control"] = "no-store";
+        return File(result.Content, "text/csv; charset=utf-8", result.FileName);
+    }
+}

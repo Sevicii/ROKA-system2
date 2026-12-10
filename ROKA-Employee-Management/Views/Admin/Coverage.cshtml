@@ -1,0 +1,282 @@
+﻿@model CoverageViewModel
+@using ROKA_Employee_Management.Models
+@{
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    ViewData["Title"] = "Team Coverage";
+    ViewData["Subtitle"] = "HR Admin · Department Manager Scope & Fallback Reviewer Assignments";
+    ViewData["ActiveNav"] = "coverage";
+    ViewData["SearchPlaceholder"] = "Search departments, managers...";
+    ViewData["HasNotifications"] = Model.HasNotifications;
+    ViewData["PendingCount"] = Model.PendingAdminReview;
+
+    var teamsByName = Model.Rows.OrderBy(r => r.DepartmentName, StringComparer.OrdinalIgnoreCase).ToList();
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/coverage.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script src="~/js/coverage.js" asp-append-version="true"></script>
+}
+
+@section TopbarActions {
+    <button id="cv-assign-button" type="button" class="dash-button cv-assign-button" data-testid="cv-assign-button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        Assign Fallback
+    </button>
+}
+
+@* Anti-forgery token read by coverage.js for the review / save calls *@
+@Html.AntiForgeryToken()
+
+<main id="dash-content" class="dash-content admin-content cv-content">
+
+    <!-- ========== Stat cards ========== -->
+    <section id="cv-stats" class="dash-stats admin-stats cv-stats" aria-label="Team coverage summary">
+
+        <article id="cv-stat-total" class="dash-stat" data-testid="cv-stat-total"
+                 title="Every active department is one team">
+            <span class="dash-stat-icon dash-stat-icon--teal">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="9" y="3" width="6" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <rect x="2.5" y="16" width="6" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <rect x="15.5" y="16" width="6" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <path d="M12 8v4.5M5.5 16v-3.5h13V16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Total Departments</p>
+                <p id="cv-stat-total-value" class="dash-stat-value" data-testid="cv-stat-total-value">@Model.TotalTeams @(Model.TotalTeams == 1 ? "Team" : "Teams")</p>
+                <p class="dash-stat-note">Each department acts as a team</p>
+            </div>
+        </article>
+
+        <article id="cv-stat-covered" class="dash-stat" data-testid="cv-stat-covered"
+                 title="Teams whose fallback is a Manager who can review right now (active, and not marked away)">
+            <span class="dash-stat-icon dash-stat-icon--blue">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3.5" y="5" width="17" height="15.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <path d="M3.5 10h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                    <path d="M9 15.2l2.1 2.1L15.2 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Covered Teams</p>
+                <p id="cv-stat-covered-value" class="dash-stat-value" data-testid="cv-stat-covered-value">@Model.CoveredTeams Assigned</p>
+                <p class="dash-stat-note">Eligible fallback Manager</p>
+            </div>
+        </article>
+
+        <article id="cv-stat-uncovered" class="dash-stat" data-testid="cv-stat-uncovered"
+                 title="Requests of these teams that have no eligible direct Manager wait in the Admin queue">
+            <span class="dash-stat-icon dash-stat-icon--coral">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 3.6 21.4 19.6H2.6L12 3.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                    <path d="M12 9.8v4.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+                    <path d="M12 17h.01" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Uncovered Teams</p>
+                <p id="cv-stat-uncovered-value" class="dash-stat-value" data-testid="cv-stat-uncovered-value">@Model.UncoveredTeams @(Model.UncoveredTeams == 1 ? "Team" : "Teams")</p>
+                <p class="dash-stat-note">Auto-routed to Admin Queue</p>
+            </div>
+        </article>
+
+        <article id="cv-stat-multi" class="dash-stat" data-testid="cv-stat-multi"
+                 title="Managers who are the fallback of two or more teams">
+            <span class="dash-stat-icon dash-stat-icon--blue">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <path d="M3 19.5c.4-3.3 2.8-5.2 6-5.2s5.6 1.9 6 5.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                    <path d="M15.2 5.2a3.1 3.1 0 0 1 0 5.8M17.5 14.6c2 .7 3.2 2.4 3.5 4.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Multi-Team Managers</p>
+                <p id="cv-stat-multi-value" class="dash-stat-value" data-testid="cv-stat-multi-value">@Model.MultiTeamManagers @(Model.MultiTeamManagers == 1 ? "Manager" : "Managers")</p>
+                <p class="dash-stat-note">Configured fallback coverage</p>
+            </div>
+        </article>
+    </section>
+
+    <!-- ========== Matrix ========== -->
+    <section id="cv-directory" class="dash-panel cv-directory" data-testid="cv-directory" aria-labelledby="cv-directory-title"
+             data-preview-url="@Url.Action("PreviewCoverage", "Admin")"
+             data-save-url="@Url.Action("SaveCoverage", "Admin")">
+
+        <h2 id="cv-directory-title" class="dash-panel-title">Department Reporting &amp; Fallback Matrix</h2>
+
+        <div class="cv-toolbar">
+            <div class="cv-search">
+                <svg class="cv-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2" />
+                    <path d="M15.5 15.5 21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+                <input id="cv-search" class="cv-search-input" data-testid="cv-search" type="search"
+                       placeholder="Search departments, managers..." aria-label="Search the teams" />
+            </div>
+
+            <div class="cv-filters">
+                <div class="portal-tabs cv-tabs" role="group" aria-label="Filter by coverage">
+                    <button type="button" class="is-active" data-cv-filter="all" aria-pressed="true" data-testid="cv-filter-all">All Teams</button>
+                    <button type="button" data-cv-filter="covered" aria-pressed="false" data-testid="cv-filter-covered">Covered</button>
+                    <button type="button" data-cv-filter="uncovered" aria-pressed="false" data-testid="cv-filter-uncovered">Uncovered</button>
+                    <button type="button" data-cv-filter="multi" aria-pressed="false" data-testid="cv-filter-multi">Multi-Team</button>
+                </div>
+
+                <div id="cv-sort" class="admin-sort">
+                    <button id="cv-sort-button" class="cv-sort-button" data-testid="cv-sort-button" type="button"
+                            aria-haspopup="menu" aria-expanded="false" aria-controls="cv-sort-menu">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 7h16M7 12h10M10 17h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                        </svg>
+                        Sort
+                    </button>
+
+                    <div id="cv-sort-menu" class="admin-menu" data-testid="cv-sort-menu"
+                         role="menu" aria-labelledby="cv-sort-button" hidden>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="true" data-cv-sort="default">Needs attention first</button>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="false" data-cv-sort="name">Department (A–Z)</button>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="false" data-cv-sort="nameDesc">Department (Z–A)</button>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="false" data-cv-sort="staff">Active staff (high to low)</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="dash-table-scroll cv-table-scroll">
+            <table id="cv-table" class="dash-table cv-table" data-testid="cv-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Department</th>
+                        <th scope="col">Direct Manager(s)</th>
+                        <th scope="col">Fallback Reviewer (fallback_manager_id)</th>
+                        <th scope="col">Active Staff</th>
+                        <th scope="col">Coverage Status</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="cv-body">
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr data-id="@r.DepartmentId" data-name="@r.DepartmentName" data-status="@r.StatusKey"
+                            data-multi="@(r.IsMultiTeam ? "true" : "false")" data-staff="@r.ActiveStaff"
+                            data-fallback-id="@r.FallbackManagerId" data-fallback-name="@r.FallbackName"
+                            data-fallback-label="@r.FallbackLabel" data-fallback-problem="@r.FallbackProblem"
+                            data-search="@r.SearchText">
+                            <td class="cv-dept">@r.DepartmentName</td>
+                            <td title="@r.DirectTitle"><span class="@(r.DirectManagers.Count == 0 ? "cv-none" : null)">@r.DirectLabel</span></td>
+                            <td title="@(string.IsNullOrEmpty(r.FallbackProblem) ? null : r.FallbackProblem)">
+                                <span class="cv-fallback">
+                                    <span class="@(r.FallbackIssue != null ? "cv-fallback-name cv-fallback-name--issue" : (r.FallbackManagerId == null ? "cv-fallback-name cv-none" : "cv-fallback-name"))">@r.FallbackLabel</span>
+                                    @if (r.IsMultiTeam)
+                                    {
+                                        <span class="cv-multi-chip" title="@r.FallbackName is the fallback of @r.FallbackCoversTeams teams">@r.FallbackCoversTeams teams</span>
+                                    }
+                                </span>
+                            </td>
+                            <td>@r.StaffLabel</td>
+                            <td><span class="@(r.IsCovered ? "cv-status cv-status--covered" : "cv-status cv-status--uncovered")">@r.StatusLabel</span></td>
+                            <td>
+                                @if (r.IsCovered)
+                                {
+                                    <button type="button" class="cv-link" data-cv-action="edit" aria-label="Edit the fallback of @r.DepartmentName">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M4 20l1-4.2L16.6 4.2a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.2 19 4 20Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                                            <path d="M14.5 6.5l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                                        </svg>
+                                        Edit
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="dash-button cv-row-assign" data-cv-action="edit" aria-label="Assign a fallback to @r.DepartmentName">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+                                        Assign
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    <tr id="cv-empty" class="admin-empty" hidden="@(Model.Rows.Count > 0)">
+                        <td colspan="6"><span id="cv-empty-text">No active departments yet.</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="admin-footnote">* Updating coverage re-evaluates unassigned Pending routing without altering finalized decisions or valid claims.</p>
+    </section>
+</main>
+
+<!-- ========== Assign / Edit popup (step 1: choose, step 2: confirm) ========== -->
+<dialog id="cv-dialog" class="dash-dialog cv-dialog" data-testid="cv-dialog" aria-labelledby="cv-dialog-title">
+    <form id="cv-form" class="dash-dialog-card" novalidate autocomplete="off">
+        <header class="dash-dialog-head">
+            <h2 id="cv-dialog-title" class="dash-dialog-title">Assign fallback Manager</h2>
+            <button type="button" class="dash-dialog-close" data-cv-close aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </button>
+        </header>
+
+        <!-- Step 1 -->
+        <div id="cv-step-form" data-testid="cv-step-form">
+            <p id="cv-form-intro" class="dash-dialog-summary"></p>
+
+            <div class="cv-form-grid">
+                <div class="cv-field cv-field--wide">
+                    <label class="dash-label" for="cv-department">Department</label>
+                    <select id="cv-department" class="cv-input" data-testid="cv-department">
+                        <option value="" disabled>Choose a department…</option>
+                        @foreach (var t in teamsByName)
+                        {
+                            <option value="@t.DepartmentId">@t.DepartmentName@(t.IsCovered ? "" : " · Uncovered")</option>
+                        }
+                    </select>
+                    <p id="cv-current" class="cv-hint" data-testid="cv-current"></p>
+                </div>
+
+                <div class="cv-field cv-field--wide">
+                    <label class="dash-label" for="cv-manager">Fallback Manager</label>
+                    <select id="cv-manager" class="cv-input" data-testid="cv-manager">
+                        <option value="__choose" disabled>Choose a Manager…</option>
+                        <option value="">No fallback (route to Admin queue)</option>
+                        @foreach (var m in Model.Managers)
+                        {
+                            <option value="@m.EmployeeId">@m.Label</option>
+                        }
+                    </select>
+                    <p class="cv-hint">Only Managers who are active and available for review are listed. A Manager can cover several teams.</p>
+                </div>
+
+                <div class="cv-field cv-field--wide">
+                    <label class="dash-label" for="cv-reason">Note <span class="cv-optional">(optional, saved in the audit log)</span></label>
+                    <textarea id="cv-reason" class="cv-input cv-textarea" rows="2" maxlength="500" data-testid="cv-reason"></textarea>
+                </div>
+            </div>
+
+            <p id="cv-form-error" class="dash-field-error" role="alert" hidden></p>
+
+            <footer class="dash-dialog-actions">
+                <button type="button" class="dash-button dash-button--ghost" data-cv-close>Cancel</button>
+                <button id="cv-review" type="submit" class="dash-button" data-testid="cv-review">Review change</button>
+            </footer>
+        </div>
+
+        <!-- Step 2 -->
+        <div id="cv-step-confirm" data-testid="cv-step-confirm" hidden>
+            <p id="cv-confirm-title" class="cv-confirm-title" data-testid="cv-confirm-title"></p>
+            <ul id="cv-confirm-lines" class="cv-confirm-lines" data-testid="cv-confirm-lines"></ul>
+            <p id="cv-confirm-error" class="dash-field-error" role="alert" hidden></p>
+
+            <footer class="dash-dialog-actions">
+                <button id="cv-back" type="button" class="dash-button dash-button--ghost" data-testid="cv-back">Back</button>
+                <button id="cv-confirm" type="button" class="dash-button" data-testid="cv-confirm">Confirm change</button>
+            </footer>
+        </div>
+    </form>
+</dialog>
+
+<div id="admin-toast" class="dash-toast" role="status" hidden></div>

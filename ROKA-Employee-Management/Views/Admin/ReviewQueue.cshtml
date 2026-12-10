@@ -1,0 +1,278 @@
+﻿@model ReviewQueueViewModel
+@using System.Globalization
+@using ROKA_Employee_Management.Models
+@{
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    ViewData["Title"] = "Admin Review Queue";
+    ViewData["Subtitle"] = "HR Admin · Direct Review of Manager Personal Requests & Uncovered Team Requests";
+    ViewData["ActiveNav"] = "queue";
+    ViewData["SearchPlaceholder"] = "Search requests, requesters, departments...";
+    ViewData["HasNotifications"] = Model.HasNotifications;
+    ViewData["PendingCount"] = Model.PendingTotal;
+
+    string When(DateTime? value) => value?.ToString("MMM d, yyyy h:mm tt", CultureInfo.InvariantCulture) ?? string.Empty;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/reviewqueue.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script src="~/js/reviewqueue.js" asp-append-version="true"></script>
+}
+
+@* Anti-forgery token read by reviewqueue.js for the claim / decision calls *@
+@Html.AntiForgeryToken()
+
+<main id="dash-content" class="dash-content admin-content rq-content">
+
+    <!-- ========== Stat cards ========== -->
+    <section id="rq-stats" class="dash-stats admin-stats rq-stats" aria-label="Review queue summary">
+
+        <article id="rq-stat-pending" class="dash-stat" data-testid="rq-stat-pending"
+                 title="Manager requests and requests of uncovered employees waiting for an Admin">
+            <span class="dash-stat-icon dash-stat-icon--peach">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3.5" y="5" width="17" height="15.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <path d="M3.5 10h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Pending Admin Queue</p>
+                <p id="rq-stat-pending-value" class="dash-stat-value" data-testid="rq-stat-pending-value">@Model.PendingTotal @(Model.PendingTotal == 1 ? "Request" : "Requests")</p>
+                <p class="dash-stat-note">Eligible for direct review</p>
+            </div>
+        </article>
+
+        <article id="rq-stat-manager" class="dash-stat" data-testid="rq-stat-manager"
+                 title="Pending requests filed by Managers. A Manager cannot approve their own request.">
+            <span class="dash-stat-icon dash-stat-icon--blue">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <path d="M4.5 20c0-4 3.3-6.4 7.5-6.4s7.5 2.4 7.5 6.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Manager Personal Requests</p>
+                <p id="rq-stat-manager-value" class="dash-stat-value" data-testid="rq-stat-manager-value">@Model.PendingManager Awaiting</p>
+                <p class="dash-stat-note">Routed to Admin, no self-approval</p>
+            </div>
+        </article>
+
+        <article id="rq-stat-uncovered" class="dash-stat" data-testid="rq-stat-uncovered"
+                 title="Pending requests of Employees who have no manager and no fallback manager">
+            <span class="dash-stat-icon dash-stat-icon--coral">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 3.2 19.5 6v5.6c0 4.5-3.1 7.9-7.5 9.2-4.4-1.3-7.5-4.7-7.5-9.2V6L12 3.2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+                    <path d="M12 8v5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+                    <path d="M12 16.1h.01" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Uncovered Team Requests</p>
+                <p id="rq-stat-uncovered-value" class="dash-stat-value" data-testid="rq-stat-uncovered-value">@Model.PendingUncovered Awaiting</p>
+                <p class="dash-stat-note">No eligible direct/fallback Manager</p>
+            </div>
+        </article>
+
+        <article id="rq-stat-decided" class="dash-stat" data-testid="rq-stat-decided"
+                 title="Requests an Admin approved or rejected this calendar month">
+            <span class="dash-stat-icon dash-stat-icon--teal">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1-1.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+                    <path d="M14 3.5V8h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M9.2 13.8l2 2 3.6-3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Decided This Month</p>
+                <p id="rq-stat-decided-value" class="dash-stat-value" data-testid="rq-stat-decided-value">@Model.DecidedThisMonth @(Model.DecidedThisMonth == 1 ? "Request" : "Requests")</p>
+                <p class="dash-stat-note">Immutable single-step decisions</p>
+            </div>
+        </article>
+    </section>
+
+    <!-- ========== Queue ========== -->
+    <section id="rq-directory" class="dash-panel rq-directory" data-testid="rq-directory" aria-labelledby="rq-directory-title"
+             data-claim-url="@Url.Action("Claim", "Admin")"
+             data-decision-url="@Url.Action("Decide", "Admin")">
+
+        <h2 id="rq-directory-title" class="dash-panel-title">Direct Admin Review Queue</h2>
+
+        <div class="rq-toolbar">
+            <div class="rq-search">
+                <svg class="rq-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2" />
+                    <path d="M15.5 15.5 21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+                <input id="rq-search" class="rq-search-input" data-testid="rq-search" type="search"
+                       placeholder="Search requesters, departments..." aria-label="Search the review queue" />
+            </div>
+
+            <div class="rq-filters">
+                <div class="portal-tabs rq-tabs" role="group" aria-label="Filter the queue">
+                    <button type="button" class="is-active" data-rq-tab="pending" aria-pressed="true" data-testid="rq-tab-pending">All Pending</button>
+                    <button type="button" data-rq-tab="manager" aria-pressed="false" data-testid="rq-tab-manager">Manager Personal</button>
+                    <button type="button" data-rq-tab="uncovered" aria-pressed="false" data-testid="rq-tab-uncovered">Uncovered Teams</button>
+                    <button type="button" data-rq-tab="approved" aria-pressed="false" data-testid="rq-tab-approved">Approved</button>
+                    <button type="button" data-rq-tab="rejected" aria-pressed="false" data-testid="rq-tab-rejected">Rejected</button>
+                </div>
+
+                <div id="rq-sort" class="admin-sort">
+                    <button id="rq-sort-button" class="rq-sort-button" data-testid="rq-sort-button" type="button"
+                            aria-haspopup="menu" aria-expanded="false" aria-controls="rq-sort-menu">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 7h16M7 12h10M10 17h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                        </svg>
+                        Sort
+                    </button>
+
+                    <div id="rq-sort-menu" class="admin-menu" data-testid="rq-sort-menu"
+                         role="menu" aria-labelledby="rq-sort-button" hidden>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="true" data-rq-sort="newest">Newest first</button>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="false" data-rq-sort="oldest">Oldest first</button>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="false" data-rq-sort="requester">Requester (A–Z)</button>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="false" data-rq-sort="type">Type (A–Z)</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="dash-table-scroll rq-table-scroll">
+            <table id="rq-table" class="dash-table rq-table" data-testid="rq-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Requester</th>
+                        <th scope="col">Role &amp; Route Reason</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Dates / Interval</th>
+                        <th scope="col">Claim Status</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="rq-body">
+                    @foreach (var r in Model.Items)
+                    {
+                        <tr data-id="@r.RequestId" data-type="@r.RequestType" data-scope="@r.ScopeKey" data-status="@r.Status" data-claim="@r.ClaimState"
+                            data-requester="@r.RequesterName" data-dept="@r.DepartmentName" data-route="@r.RouteLabel"
+                            data-interval="@r.Interval" data-details="@r.Details" data-reason="@r.Reason"
+                            data-submitted="@When(r.SubmittedAt)" data-reviewer="@r.ReviewerName" data-reviewed="@When(r.ReviewedAt)"
+                            data-remarks="@r.ReviewRemarks" data-search="@r.SearchText" data-sort="@r.SortTicks">
+                            <td><span class="rq-person"><img src="~/images/icons/default_profile.png" alt="" />@r.RequesterName</span></td>
+                            <td>@r.RouteLabel</td>
+                            <td>@r.RequestType</td>
+                            <td>@r.Interval</td>
+                            <td class="rq-claim">@r.ClaimLabel</td>
+                            <td class="rq-action">
+                                @if (r.IsUnclaimed)
+                                {
+                                    <button type="button" class="rq-button rq-button--claim" data-rq-action="claim"
+                                            data-testid="rq-claim-@r.RequestId" aria-label="Claim and review @r.RequestId">
+                                        Claim &amp; Review
+                                    </button>
+                                }
+                                else if (r.IsPending && r.ClaimedByMe)
+                                {
+                                    <button type="button" class="rq-button rq-button--decide" data-rq-action="decide"
+                                            data-testid="rq-decide-@r.RequestId" aria-label="Review and decide @r.RequestId">
+                                        Review &amp; Decide
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="rq-button rq-button--view" data-rq-action="view"
+                                            data-testid="rq-view-@r.RequestId" aria-label="View @r.RequestId">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                                            <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6" />
+                                        </svg>
+                                        View
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    <tr id="rq-empty" class="admin-empty" hidden="@(Model.Items.Count > 0)">
+                        <td colspan="6"><span id="rq-empty-text">No requests are waiting for Admin review.</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="admin-footnote">* Single-step final decision (no Manager-then-Admin chain). Rejections require a reason. The Approved and Rejected tabs show the latest @Model.DecisionLimit decisions.</p>
+    </section>
+</main>
+
+<!-- ========== Review popup (Claim & Review / Review & Decide) ========== -->
+<dialog id="rq-review-dialog" class="dash-dialog rq-dialog" data-testid="rq-review-dialog" aria-labelledby="rq-review-title">
+    <form id="rq-review-form" class="dash-dialog-card" novalidate>
+        <header class="dash-dialog-head">
+            <h2 id="rq-review-title" class="dash-dialog-title">Review request</h2>
+            <button type="button" class="dash-dialog-close" data-rq-close aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </button>
+        </header>
+
+        <p id="rq-review-summary" class="dash-dialog-summary"></p>
+
+        <dl class="dash-details">
+            <div><dt>Request ID</dt><dd id="rq-review-id"></dd></div>
+            <div><dt>Type</dt><dd id="rq-review-type"></dd></div>
+            <div><dt>Requester</dt><dd id="rq-review-requester"></dd></div>
+            <div><dt>Department</dt><dd id="rq-review-dept"></dd></div>
+            <div class="dash-details-wide"><dt>Role &amp; route reason</dt><dd id="rq-review-route"></dd></div>
+            <div class="dash-details-wide"><dt>Request details</dt><dd id="rq-review-details"></dd></div>
+            <div class="dash-details-wide"><dt>Reason</dt><dd id="rq-review-reason"></dd></div>
+        </dl>
+
+        <label class="dash-label" for="rq-review-remarks">Remarks</label>
+        <textarea id="rq-review-remarks" class="dash-textarea" maxlength="1000" rows="3"
+                  placeholder="Required when rejecting. Optional when approving." aria-describedby="rq-review-error"></textarea>
+        <p id="rq-review-error" class="dash-field-error" role="alert" hidden></p>
+
+        <p class="dash-dialog-summary">A decision is final and cannot be changed afterwards.</p>
+
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-rq-close>Cancel</button>
+            <button id="rq-review-reject" type="button" class="dash-button dash-button--danger" data-testid="rq-review-reject">Reject</button>
+            <button id="rq-review-approve" type="button" class="dash-button" data-testid="rq-review-approve">Approve</button>
+        </footer>
+    </form>
+</dialog>
+
+<!-- ========== Read-only details popup (View) ========== -->
+<dialog id="rq-view-dialog" class="dash-dialog rq-dialog" data-testid="rq-view-dialog" aria-labelledby="rq-view-title">
+    <div class="dash-dialog-card">
+        <header class="dash-dialog-head">
+            <h2 id="rq-view-title" class="dash-dialog-title">Request details</h2>
+            <button type="button" class="dash-dialog-close" data-rq-close aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </button>
+        </header>
+
+        <p id="rq-view-summary" class="dash-dialog-summary"></p>
+
+        <dl class="dash-details">
+            <div><dt>Request ID</dt><dd id="rq-view-id"></dd></div>
+            <div><dt>Type</dt><dd id="rq-view-type"></dd></div>
+            <div><dt>Requester</dt><dd id="rq-view-requester"></dd></div>
+            <div><dt>Department</dt><dd id="rq-view-dept"></dd></div>
+            <div class="dash-details-wide"><dt>Role &amp; route reason</dt><dd id="rq-view-route"></dd></div>
+            <div class="dash-details-wide"><dt>Request details</dt><dd id="rq-view-details"></dd></div>
+            <div class="dash-details-wide"><dt>Reason</dt><dd id="rq-view-reason"></dd></div>
+            <div><dt>Submitted</dt><dd id="rq-view-submitted"></dd></div>
+            <div><dt>Claim status</dt><dd id="rq-view-claim"></dd></div>
+            <div id="rq-view-by-wrap"><dt>Decided by</dt><dd id="rq-view-by"></dd></div>
+            <div id="rq-view-on-wrap"><dt>Decided on</dt><dd id="rq-view-on"></dd></div>
+            <div id="rq-view-remarks-wrap" class="dash-details-wide"><dt>Remarks</dt><dd id="rq-view-remarks"></dd></div>
+        </dl>
+
+        <p id="rq-view-final" class="dash-dialog-summary">This decision is final and cannot be changed.</p>
+
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-rq-close>Close</button>
+        </footer>
+    </div>
+</dialog>
+
+<div id="admin-toast" class="dash-toast" role="status" hidden></div>

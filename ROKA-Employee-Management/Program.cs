@@ -16,6 +16,17 @@ builder.Services.AddScoped<UserRepository>();
 //   RequestRepository = the SQL, called only by RequestService
 builder.Services.AddScoped<RequestRepository>();
 builder.Services.AddScoped<RequestService>();
+builder.Services.AddScoped<AdminRepository>();
+builder.Services.AddScoped<AdminService>();
+builder.Services.AddScoped<AdminAccountRepository>();
+builder.Services.AddScoped<AdminAccountService>();
+builder.Services.AddScoped<AdminLeaveConfigRepository>();
+builder.Services.AddScoped<AdminLeaveConfigService>();
+builder.Services.AddScoped<AdminCoverageRepository>();
+builder.Services.AddScoped<AdminCoverageService>();
+builder.Services.AddScoped<AdminMyRequestsService>();
+builder.Services.AddScoped<AuditLogRepository>();
+builder.Services.AddScoped<AdminAuditLogService>();
 
 // Login cookie: after a successful login, AccountController stores who the user
 // is (id, name, email, role) in an encrypted cookie. [Authorize] pages read it.
