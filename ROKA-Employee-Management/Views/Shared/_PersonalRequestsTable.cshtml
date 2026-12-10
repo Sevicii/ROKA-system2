@@ -23,16 +23,18 @@
         {
             var key = RequestKeys.Format(r.RequestType, r.RequestId);
             var isLeave = r.RequestType == RequestTypes.Leave;
-            var date = isLeave ? $"{r.StartAt:MMM d, yyyy} – {r.EndAt:MMM d, yyyy} ({r.RequestedDays} days)" : $"{r.StartAt:MMM d, yyyy HH:mm} – {r.EndAt:MMM d, yyyy HH:mm}";
+            var date = isLeave ? $"{r.StartAt:MMM d, yyyy} – {r.EndAt:MMM d, yyyy} ({r.RequestedDays} {(r.RequestedDays == 1 ? "day" : "days")})" : $"{r.StartAt:MMM d, yyyy HH:mm} – {r.EndAt:MMM d, yyyy HH:mm}";
+            // Overtime that crosses midnight: show the end date too, so 22:00 – 02:00 is not read as the same day.
+            var interval = r.EndAt.Date == r.StartAt.Date ? $"{r.StartAt:HH:mm} – {r.EndAt:HH:mm}" : $"{r.StartAt:HH:mm} – {r.EndAt:MMM d, yyyy HH:mm}";
             <tr data-request-id="@key" data-type="@r.RequestType" data-date="@date" data-reason="@r.Reason" data-status="@r.Status"
                 data-submitted="@r.SubmittedAt.ToString("MMM d, yyyy h:mm tt")" data-reviewer="@r.ReviewerName"
                 data-reviewed="@r.ReviewedAt?.ToString("MMM d, yyyy h:mm tt")" data-remarks="@r.ReviewRemarks" data-leave-type="@r.LeaveTypeName" data-leave-type-id="@r.LeaveTypeId"
                 data-start="@(isLeave ? r.StartAt.ToString("yyyy-MM-dd") : r.StartAt.ToString("yyyy-MM-ddTHH:mm"))"
                 data-end="@(isLeave ? r.EndAt.ToString("yyyy-MM-dd") : r.EndAt.ToString("yyyy-MM-ddTHH:mm"))" data-days="@r.RequestedDays" data-sort="@r.SubmittedAt.Ticks">
                 <td><strong>@key</strong></td><td>@(Model.IsHistory ? r.RequestType : leave ? r.LeaveTypeName : r.StartAt.ToString("MMM d, yyyy"))</td>
-                <td>@(leave || Model.IsHistory ? date : $"{r.StartAt:HH:mm} – {r.EndAt:HH:mm}")</td>
+                <td>@(leave || Model.IsHistory ? date : interval)</td>
                 @if (leave) { <td class="portal-money">₱@Model.Allowances.GetValueOrDefault(r.RequestId).ToString("N2")</td> }
-                else if (!Model.IsHistory) { <td>@((r.RequestedMinutes / 60m)?.ToString("0.#")) hrs / @r.RequestedMinutes mins</td> }
+                else if (!Model.IsHistory) { <td>@((r.RequestedMinutes / 60m)?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)) hrs / @r.RequestedMinutes mins</td> }
                 <td class="dash-cell-reason">@r.Reason</td><td><span class="dash-status dash-status--@r.Status.ToString().ToLowerInvariant()">@r.Status</span></td>
                 @if (Model.IsHistory) { <td>@(r.ReviewRemarks ?? (r.Status != RequestStatus.Pending ? "Reviewed by " + r.ReviewerName : r.AssignedReviewerName != null ? "Awaiting " + r.AssignedReviewerName : "Awaiting Admin review"))</td> }
                 <td><div class="dash-actions">

@@ -115,6 +115,8 @@ CREATE TABLE employee_leave_balances (
 --   wage_per_day_applied is copied from employees.wage_per_day when the
 --   request is submitted, so a later wage change does not alter it.
 --   status: 'Pending' / 'Approved' / 'Rejected'
+--   A leave that crosses 31 December is saved as one row per calendar year;
+--   later rows point to the first row through linked_leave_request_id.
 -- -----------------------------------------------------------------------------
 CREATE TABLE leave_requests (
     leave_request_id      INT            NOT NULL AUTO_INCREMENT,
@@ -137,6 +139,7 @@ CREATE TABLE leave_requests (
     reviewed_by           INT            NULL,
     reviewed_at           DATETIME       NULL,
     review_remarks        TEXT           NULL,
+    linked_leave_request_id INT          NULL,     -- set on the 2nd+ segment of a leave split at Dec 31
 
     CONSTRAINT pk_leave_requests PRIMARY KEY (leave_request_id),
     CONSTRAINT fk_leave_requests_balance FOREIGN KEY (employee_id, leave_type_id, balance_year)
@@ -145,6 +148,8 @@ CREATE TABLE leave_requests (
         REFERENCES employees (employee_id),
     CONSTRAINT fk_leave_requests_reviewed_by FOREIGN KEY (reviewed_by)
         REFERENCES employees (employee_id),
+    CONSTRAINT fk_leave_requests_linked FOREIGN KEY (linked_leave_request_id)
+        REFERENCES leave_requests (leave_request_id) ON DELETE SET NULL,
 
     INDEX ix_leave_requests_queue (status, assigned_reviewer_id),
     INDEX ix_leave_requests_employee_dates (employee_id, start_date, end_date)

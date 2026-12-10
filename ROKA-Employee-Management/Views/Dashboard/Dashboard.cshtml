@@ -26,7 +26,7 @@
     <!-- ========== Stat cards ========== -->
     <section id="dash-stats" class="dash-stats" aria-label="Summary">
 
-        <article id="dash-stat-leave" class="dash-stat dash-stat--teal" data-testid="dash-stat-leave" title="Leave days still available across all leave types">
+        <article id="dash-stat-leave" class="dash-stat dash-stat--teal" data-testid="dash-stat-leave" title="Leave days still available this year across all leave types">
             <span class="dash-stat-icon dash-stat-icon--teal"><img src="~/images/icons/calendar.svg" alt="" aria-hidden="true" /></span>
             <div>
                 <p class="dash-stat-label">Remaining Leave</p>
@@ -75,12 +75,12 @@
             {
                 var b = balances[i];
                 var state = b.IsEmpty ? " dash-balance--empty" : (b.IsLow ? " dash-balance--low" : "");
-                var label = $"{b.Name}: {D(b.Available)} of {D(b.Total)} days available. View breakdown";
-                <div id="dash-balance-@i" class="dash-balance@state" data-testid="dash-balance-@i" role="button" tabindex="0"
-                     data-type="@b.Name" data-total="@D(b.Total)" data-used="@D(b.Used)" data-pending="@D(b.PendingDays)"
+                var label = $"{b.Name} {b.Year}: {D(b.Available)} of {D(b.Total)} days available. View breakdown";
+                <div id="dash-balance-@i" class="dash-balance@(state)" data-testid="dash-balance-@i" role="button" tabindex="0"
+                     data-type="@b.Name" data-year="@b.Year" data-total="@D(b.Total)" data-used="@D(b.Used)" data-pending="@D(b.PendingDays)"
                      aria-haspopup="dialog" aria-label="@label">
                     <span class="dash-balance-head">
-                        <span>@b.Name</span>
+                        <span>@b.Name <small class="dash-balance-year">(@b.Year)</small></span>
                         <span class="dash-balance-amount" data-testid="dash-balance-amount-@i">@D(b.Available)/@D(b.Total) days</span>
                     </span>
                     <span class="dash-progress" aria-hidden="true">

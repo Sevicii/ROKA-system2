@@ -9,6 +9,12 @@ namespace ROKA_Employee_Management.Services
     /// StatusCode: 200 ok, 400 bad input, 403 not allowed, 404 not found,
     /// 409 the request changed meanwhile (for example it was already reviewed).
     /// </summary>
+    /// <summary>One calendar-year piece of a leave request (start and end dates inclusive).</summary>
+    public record LeaveSegment(DateTime Start, DateTime End)
+    {
+        public int Days => (End.Date - Start.Date).Days + 1;
+    }
+
     public record RequestResult(bool Ok, int StatusCode, string Message)
     {
         public static RequestResult Success(string message) => new(true, 200, message);
@@ -26,10 +32,12 @@ namespace ROKA_Employee_Management.Services
     ///   R1  Active requester   The employee record AND the login account must be Active.
     ///   R2  Reason             Required, not blank, at most 1000 characters.
     ///   R3  Leave              Leave type chosen and active; start and end date given;
-    ///                          end on or after start; both in the same calendar year;
-    ///                          a balance exists for that year; requested days fit in
-    ///                          the days still available (Pending requests do not
-    ///                          reserve days).
+    ///                          end on or after start; each request stays within one
+    ///                          calendar year: a new request that crosses Dec 31 is
+    ///                          split into linked segments (one per year, each using its
+    ///                          own start year as the balance year); a balance exists
+    ///                          for every year; requested days fit in the days still
+    ///                          available (Pending requests do not reserve days).
     ///   R4  Overtime/Undertime Start and end given; end after start; whole minutes.
     ///   R5  Who reviews        Employee -> their manager (or the department's fallback
     ///                          manager). Manager and above -> nobody yet (an Admin
@@ -65,7 +73,7 @@ namespace ROKA_Employee_Management.Services
         {
             var requester = await _repository.GetRequesterAsync(employeeId);
             var problem = CheckRequesterActive(requester)                          // R1
-                          ?? await CheckDetailsAsync(employeeId, requestType, input) // R2, R3, R4
+                          ?? await CheckDetailsAsync(employeeId, requestType, input, allowYearSplit: true) // R2, R3, R4
                           ?? CheckNotInPast(requestType, input, currentStart: null); // R9
             if (problem != null) return RequestResult.Invalid(problem);
 
@@ -75,8 +83,20 @@ namespace ROKA_Employee_Management.Services
 
             if (requestType == RequestTypes.Leave)
             {
-                newId = await _repository.InsertLeaveAsync(employeeId, input.LeaveTypeId!.Value,
-                    input.Start!.Value.Date, input.End!.Value.Date, requester!.WagePerDay, reason, reviewerId);
+                // R3: a span that crosses Dec 31 is saved as linked segments, one per calendar year.
+                var segments = SplitByCalendarYear(input.Start!.Value.Date, input.End!.Value.Date);
+                var ids = await _repository.InsertLeaveSegmentsAsync(employeeId, input.LeaveTypeId!.Value,
+                    segments, requester!.WagePerDay, reason, reviewerId);
+                newId = ids[0];
+
+                if (ids.Count > 1)
+                {
+                    var parts = string.Join(" and ", segments.Select((seg, i) =>
+                        $"{RequestKeys.Format(RequestTypes.Leave, ids[i])} ({seg.Start.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)} – {seg.End.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)})"));
+                    var who = reviewerId == null ? "It will be reviewed by an Admin." : "Submitted for review.";
+                    return RequestResult.Success(
+                        $"Leave request submitted. It crosses Dec 31, so it was split into {ids.Count} linked requests: {parts}. {who}");
+                }
             }
             else
             {
@@ -97,7 +117,7 @@ namespace ROKA_Employee_Management.Services
 
             var requester = await _repository.GetRequesterAsync(employeeId);
             var invalid = CheckRequesterActive(requester)                                    // R1
-                          ?? await CheckDetailsAsync(employeeId, request!.RequestType, input) // R2, R3, R4
+                          ?? await CheckDetailsAsync(employeeId, request!.RequestType, input, allowYearSplit: false) // R2, R3, R4
                           ?? CheckNotInPast(request.RequestType, input, request.StartAt);    // R9
             if (invalid != null) return RequestResult.Invalid(invalid);
 
@@ -192,14 +212,14 @@ namespace ROKA_Employee_Management.Services
         }
 
         /// <summary>R2 + R3 (leave) or R2 + R4 (overtime / undertime). Returns an error message or null.</summary>
-        private async Task<string?> CheckDetailsAsync(int employeeId, string requestType, NewRequestInput input)
+        private async Task<string?> CheckDetailsAsync(int employeeId, string requestType, NewRequestInput input, bool allowYearSplit)
         {
             // R2 Reason
             if (string.IsNullOrWhiteSpace(input.Reason)) return "Enter a reason.";
             if (input.Reason.Trim().Length > MaxTextLength) return $"The reason can be at most {MaxTextLength} characters.";
 
             if (requestType == RequestTypes.Leave)
-                return await CheckLeaveAsync(employeeId, input);
+                return await CheckLeaveAsync(employeeId, input, allowYearSplit);
 
             if (requestType == RequestTypes.Overtime || requestType == RequestTypes.Undertime)
                 return CheckTimes(input);
@@ -207,8 +227,13 @@ namespace ROKA_Employee_Management.Services
             return "Unknown request type.";
         }
 
-        /// <summary>R3: leave type, dates, same year, enough days available.</summary>
-        private async Task<string?> CheckLeaveAsync(int employeeId, NewRequestInput input)
+        /// <summary>
+        /// R3: leave type, dates, one calendar year per request, enough days available.
+        /// allowYearSplit = true for a new request: a span crossing Dec 31 is accepted and
+        /// checked segment by segment against each year's balance. An edit must stay
+        /// within the request's own year.
+        /// </summary>
+        private async Task<string?> CheckLeaveAsync(int employeeId, NewRequestInput input, bool allowYearSplit)
         {
             if (input.LeaveTypeId == null) return "Choose a leave type.";
             if (input.Start == null) return "Enter a start date.";
@@ -217,23 +242,45 @@ namespace ROKA_Employee_Management.Services
             var start = input.Start.Value.Date;
             var end = input.End.Value.Date;
             if (end < start) return "The end date cannot be before the start date.";
-            if (end.Year != start.Year)
-                return "A leave request must stay within one calendar year. File one request up to Dec 31 and another from Jan 1.";
+            if (end.Year != start.Year && !allowYearSplit)
+                return "A leave request must stay within one calendar year. Change the dates, or delete it and file a new request (it will be split at Dec 31).";
 
             var activeTypes = await _repository.GetActiveLeaveTypesAsync();
             if (!activeTypes.Any(t => t.Id == input.LeaveTypeId))
                 return "This leave type is not available.";
 
-            var balance = (await _repository.GetLeaveBalancesAsync(employeeId, start.Year))
-                .FirstOrDefault(b => b.LeaveTypeId == input.LeaveTypeId);
-            if (balance == null)
-                return $"You have no leave balance for {start.Year} yet. Contact HR.";
+            foreach (var segment in SplitByCalendarYear(start, end))
+            {
+                var year = segment.Start.Year;
+                var balance = (await _repository.GetLeaveBalancesAsync(employeeId, year))
+                    .FirstOrDefault(b => b.LeaveTypeId == input.LeaveTypeId);
+                if (balance == null)
+                    return $"You have no leave balance for {year} yet. Contact HR.";
 
-            var days = (end - start).Days + 1;
-            if (days > balance.AvailableDays)
-                return $"You asked for {days} day(s) of {balance.LeaveTypeName}, but only {balance.AvailableDays} day(s) are available for {start.Year}.";
+                var days = segment.Days;
+                if (days > balance.AvailableDays)
+                    return $"You asked for {days} day(s) of {balance.LeaveTypeName} in {year}, but only {balance.AvailableDays} day(s) are available for {year}.";
+            }
 
             return null;
+        }
+
+        /// <summary>
+        /// R3: cuts a leave span at every Dec 31 so no segment spans two calendar years.
+        /// Dec 30 – Jan 2 becomes Dec 30 – Dec 31 and Jan 1 – Jan 2.
+        /// </summary>
+        public static List<LeaveSegment> SplitByCalendarYear(DateTime start, DateTime end)
+        {
+            var segments = new List<LeaveSegment>();
+            var from = start.Date;
+            while (from <= end.Date)
+            {
+                var yearEnd = new DateTime(from.Year, 12, 31);
+                var to = end.Date < yearEnd ? end.Date : yearEnd;
+                segments.Add(new LeaveSegment(from, to));
+                from = to.AddDays(1);
+            }
+            return segments;
         }
 
         /// <summary>R4: start and end given, end after start (whole minutes).</summary>
@@ -346,7 +393,12 @@ namespace ROKA_Employee_Management.Services
         private async Task<DashboardViewModel> BuildDashboardAsync(int employeeId, List<RequestOverview> requests)
         {
             var year = DateTime.Today.Year;
-            var balances = await _repository.GetLeaveBalancesAsync(employeeId, year);
+            // This year's balances, plus next year's when HR has set them up (a request filed in
+            // December for January, or the second segment of a split leave, uses next year's credits).
+            var balances = (await _repository.GetLeaveBalancesAsync(employeeId, year))
+                .Select(b => (Year: year, Row: b))
+                .Concat((await _repository.GetLeaveBalancesAsync(employeeId, year + 1)).Select(b => (Year: year + 1, Row: b)))
+                .ToList();
 
             return new DashboardViewModel
             {
@@ -356,12 +408,14 @@ namespace ROKA_Employee_Management.Services
                     .Select(ToRecentItem)
                     .ToList(),
                 LeaveTypes = await _repository.GetActiveLeaveTypesAsync(),
+                CurrentYear = year,
                 LeaveBalances = balances.Select(b => new LeaveBalanceItem
                 {
-                    Name = b.LeaveTypeName,
-                    Total = b.TotalDays,
-                    Used = b.UsedDays,
-                    PendingDays = b.PendingDays
+                    Name = b.Row.LeaveTypeName,
+                    Year = b.Year,
+                    Total = b.Row.TotalDays,
+                    Used = b.Row.UsedDays,
+                    PendingDays = b.Row.PendingDays
                 }).ToList()
             };
         }

@@ -26,6 +26,7 @@
     public class LeaveBalanceItem
     {
         public string Name { get; set; } = string.Empty;
+        public int Year { get; set; }                     // balance year
         public double Total { get; set; }
         public double Used { get; set; }
         public double PendingDays { get; set; }
@@ -89,8 +90,10 @@
         /// <summary>Active leave types, for the Edit popup.</summary>
         public List<LeaveTypeOption> LeaveTypes { get; set; } = new();
 
-        /// <summary>This year's balance per leave type.</summary>
+        /// <summary>Balance per leave type and year: this year, then next year when it exists.</summary>
         public List<LeaveBalanceItem> LeaveBalances { get; set; } = new();
+
+        public int CurrentYear { get; set; } = DateTime.Today.Year;
 
         // ---------------- Calculated values ----------------
 
@@ -98,7 +101,7 @@
         public IEnumerable<RecentRequestItem> RecentRequests => Requests.Take(5);
 
         /// <summary>Remaining Leave card = credits still available across all leave types.</summary>
-        public double RemainingLeaveDays => LeaveBalances.Sum(b => b.Available);
+        public double RemainingLeaveDays => LeaveBalances.Where(b => b.Year == CurrentYear).Sum(b => b.Available);
 
         /// <summary>Pending Requests card = every request (any type) still waiting for review.</summary>
         public int PendingRequests => Requests.Count(r => r.Status == RequestStatus.Pending);

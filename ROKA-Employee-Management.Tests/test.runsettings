@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Settings for running the ELOMS Playwright tests (Visual Studio Test Explorer or `dotnet test`).
+  Start the web app first (dotnet run, http profile -> http://localhost:5056) with MySQL running.
+  Every value can also be overridden with the environment variable of the same name.
+-->
+<RunSettings>
+  <RunConfiguration>
+    <!-- Tests share one test account, so they run one at a time. -->
+    <MaxCpuCount>1</MaxCpuCount>
+  </RunConfiguration>
+  <NUnit>
+    <NumberOfTestWorkers>1</NumberOfTestWorkers>
+  </NUnit>
+  <TestRunParameters>
+    <Parameter name="ELOMS_BASE_URL" value="http://localhost:5056" />
+    <Parameter name="ELOMS_DB" value="Server=localhost;Port=3306;Database=roka_ems;User=root;Password=ROKA123!" />
+    <Parameter name="ELOMS_HEADLESS" value="true" />
+    <Parameter name="ELOMS_SLOWMO_MS" value="0" />
+  </TestRunParameters>
+</RunSettings>

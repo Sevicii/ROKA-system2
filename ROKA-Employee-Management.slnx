@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="ROKA-Employee-Management.Tests/ROKA-Employee-Management.Tests.csproj" />
   <Project Path="ROKA-Employee-Management/ROKA-Employee-Management.csproj" />
 </Solution>

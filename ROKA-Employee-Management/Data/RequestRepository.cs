@@ -227,6 +227,48 @@ namespace ROKA_Employee_Management.Data
             });
         }
 
+        /// <summary>
+        /// Saves a new Pending leave request as one or more calendar-year segments, in one
+        /// transaction. Each segment uses its own start year as the balance year; every
+        /// segment after the first stores linked_leave_request_id = the first segment's id.
+        /// Returns the new ids in segment order.
+        /// </summary>
+        public async Task<List<int>> InsertLeaveSegmentsAsync(int employeeId, int leaveTypeId, IReadOnlyList<Services.LeaveSegment> segments,
+                                                              decimal wagePerDay, string reason, int? reviewerId)
+        {
+            const string sql = @"
+                INSERT INTO leave_requests
+                       (employee_id, leave_type_id, balance_year, start_date, end_date,
+                        wage_per_day_applied, reason, status, assigned_reviewer_id, linked_leave_request_id)
+                VALUES (@EmployeeId, @LeaveTypeId, @Year, @StartDate, @EndDate,
+                        @WagePerDay, @Reason, 'Pending', @ReviewerId, @LinkedId);
+                SELECT LAST_INSERT_ID();";
+
+            using var connection = new MySqlConnection(_connectionString);
+            await connection.OpenAsync();
+            using var transaction = await connection.BeginTransactionAsync();
+
+            var ids = new List<int>();
+            foreach (var segment in segments)
+            {
+                ids.Add(await connection.ExecuteScalarAsync<int>(sql, new
+                {
+                    EmployeeId = employeeId,
+                    LeaveTypeId = leaveTypeId,
+                    Year = segment.Start.Year,
+                    StartDate = segment.Start.Date,
+                    EndDate = segment.End.Date,
+                    WagePerDay = wagePerDay,
+                    Reason = reason,
+                    ReviewerId = reviewerId,
+                    LinkedId = ids.Count == 0 ? (int?)null : ids[0]
+                }, transaction));
+            }
+
+            await transaction.CommitAsync();
+            return ids;
+        }
+
         /// <summary>Saves a new Pending overtime or undertime request. Returns its id.</summary>
         public async Task<int> InsertTimeRequestAsync(string requestType, int employeeId, DateTime startAt, DateTime endAt,
                                                       string reason, int? reviewerId)

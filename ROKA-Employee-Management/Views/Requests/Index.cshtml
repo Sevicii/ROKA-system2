@@ -5,7 +5,7 @@
     var leave = Model.Type == RequestTypes.Leave;
     var now = DateTime.Now;
     var monthly = Model.Records.Where(r => r.StartAt.Year == now.Year && r.StartAt.Month == now.Month).ToList();
-    string N(decimal value) => value.ToString("0.#", CultureInfo.InvariantCulture);
+    string N(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture);
     // Earliest selectable date / time (rule R9: no past dates). The server checks this again.
     var minValue = now.ToString(leave ? "yyyy-MM-dd" : "yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
 }
@@ -26,10 +26,10 @@
                         <article class="portal-card tone-@(i % 3)">
                             <div class="portal-card-label"><img src="~/images/icons/@(i % 3 == 2 ? "warning_triangle.svg" : "calendar.svg")" alt="" />@b.Name</div>
                             <strong>@b.Available/@b.Total Days Left</strong>
-                            <small>@now.Year balance · @b.PendingDays days pending</small>
+                            <small>@b.Year balance · @b.PendingDays days pending</small>
                         </article>
                     }
-                    @if (Model.Dashboard.LeaveBalances.Count == 0) { <p class="dash-empty">No leave balances configured for this year. Contact HR.</p> }
+                    @if (Model.Dashboard.LeaveBalances.Count == 0) { <p class="dash-empty">No leave balances configured. Contact HR.</p> }
                     </div>
                 </section>
             }
@@ -76,7 +76,7 @@
                     <div class="@(leave ? "request-dates" : "request-times")">
                         <div><label asp-for="Input.Start" class="dash-label">@(leave ? "Start Date" : Model.Type == RequestTypes.Undertime ? "Absence Start Date & Time" : "Start Date & Time")</label>
                             <input asp-for="Input.Start" asp-format="@(leave ? "{0:yyyy-MM-dd}" : "{0:yyyy-MM-ddTHH:mm}")" type="@(leave ? "date" : "datetime-local")" class="dash-input" step="@(leave ? "1" : "60")" min="@minValue" required /></div>
-                        <div><label asp-for="Input.End" class="dash-label">@(leave ? "End Date" : Model.Type == RequestTypes.Undertime ? "Absence End Date & Time" : "End Date & Time")</label>
+                        <div><label asp-for="Input.End" class="dash-label">@(leave ? "End Date" : Model.Type == RequestTypes.Undertime ? "Scheduled Shift End Date & Time" : "End Date & Time")</label>
                             <input asp-for="Input.End" asp-format="@(leave ? "{0:yyyy-MM-dd}" : "{0:yyyy-MM-ddTHH:mm}")" type="@(leave ? "date" : "datetime-local")" class="dash-input" step="@(leave ? "1" : "60")" min="@minValue" required /></div>
                     </div>
                     <div class="request-estimate" aria-live="polite">
