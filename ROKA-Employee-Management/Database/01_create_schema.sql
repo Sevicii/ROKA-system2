@@ -4,6 +4,14 @@
 -- DEVELOPMENT ONLY: this script DELETES the roka_ems database and builds it
 -- again from scratch. Run 02_seed_login_accounts.sql afterwards.
 --
+-- Script order (the number is the run order):
+--   01 this script                      always (fresh database)
+--   02 seed login accounts              always (demo data)
+--   03, 04 upgrades                     ONLY for a database created before they existed;
+--                                       this script already contains their changes
+--   05 seed admin demo                  optional demo data for the Admin pages
+--   06 seed review queue demo           optional, needs 05
+--
 -- The database only stores data. It has NO triggers, NO stored procedures and
 -- NO CHECK constraints. Every business rule (who may file, edit or review a
 -- request, leave credits, valid dates...) is enforced by the application in
@@ -39,6 +47,11 @@ CREATE TABLE departments (
 
 -- -----------------------------------------------------------------------------
 -- 2 Leave types (Vacation Leave, Sick Leave, ...)
+--   max_carryover_days  unused days an employee may carry into the next year
+--                       (0 = "No Carryover"). Stored policy only: the app has no
+--                       year-end carryover workflow yet.
+--   allow_adjustments   TRUE = HR may add a signed adjustment (+ / - days) to a
+--                       balance of this leave type (employee_leave_balances.adjustment_days).
 -- -----------------------------------------------------------------------------
 CREATE TABLE leave_types (
     leave_type_id             INT           NOT NULL AUTO_INCREMENT,
@@ -46,6 +59,8 @@ CREATE TABLE leave_types (
     description               VARCHAR(255)  NULL,
     is_paid                   BOOLEAN       NOT NULL,
     default_entitlement_days  INT           NOT NULL DEFAULT 0,
+    max_carryover_days        INT           NOT NULL DEFAULT 0,
+    allow_adjustments         BOOLEAN       NOT NULL DEFAULT TRUE,
     is_active                 BOOLEAN       NOT NULL DEFAULT TRUE,
 
     CONSTRAINT pk_leave_types PRIMARY KEY (leave_type_id),
@@ -235,7 +250,9 @@ CREATE TABLE user_accounts (
 ) ENGINE = InnoDB;
 
 -- -----------------------------------------------------------------------------
--- 9 Audit events (reserved for later; the app does not write to it yet)
+-- 9 Audit events (append-only history of Admin actions and request decisions)
+--   The app only INSERTs here (Data/AuditWriter.cs and the coverage change in
+--   Data/AdminCoverageRepository.cs); it never updates or deletes a row.
 -- -----------------------------------------------------------------------------
 CREATE TABLE audit_events (
     audit_event_id     BIGINT        NOT NULL AUTO_INCREMENT,

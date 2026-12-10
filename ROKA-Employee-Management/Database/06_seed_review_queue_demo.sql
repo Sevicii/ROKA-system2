@@ -1,12 +1,12 @@
 -- =============================================================================
 -- Demo data for the Admin Review Queue page (DEVELOPMENT ONLY, optional).
--- Run after 01, 02 and 03 (04 is not needed for this page).
+-- Run after 01, 02 and 05_seed_admin_demo.sql (it uses the people 05 creates).
 --
--- 03_seed_admin_demo.sql already gives the page five Pending requests. This script adds
+-- 05_seed_admin_demo.sql already gives the page five Pending requests. This script adds
 -- three requests that the HR Admin has already DECIDED, so the Approved / Rejected tabs and
 -- the "Decided This Month" card have something to show:
 --
---   Elena Rostova  (Marketing Manager)   Leave      Feb 9-10 this year       Approved
+--   Elena Rostova  (Marketing Manager)   Leave      2 days, about a month ahead   Approved
 --   Mark Ernes     (Logistics, no mgr)   Undertime  yesterday 15:00-17:00     Approved
 --   Lia Gomez      (Logistics, no mgr)   Overtime   yesterday 18:00-21:00     Rejected
 --
@@ -24,12 +24,19 @@ SET @vacation   = (SELECT leave_type_id FROM leave_types WHERE leave_type_name =
 -- Decisions are dated today (at 00:0x), so they always count for "Decided This Month".
 
 -- 1 Elena's leave: Approved ----------------------------------------------------
+-- Submitted 3 days ago, decided today, taken about a month from now (so it is never
+-- dated before it was submitted). Like every demo leave it must not cross 31 December:
+-- if it would, it starts on 4 January instead (05_seed_admin_demo.sql adds next year's balances).
+SET @elena_start = CURDATE() + INTERVAL 30 DAY;  -- 2-day leave (start + 1)
+SET @elena_start = IF(YEAR(@elena_start) = YEAR(@elena_start + INTERVAL 1 DAY),
+                      @elena_start, MAKEDATE(YEAR(@elena_start) + 1, 4));
+
 INSERT INTO leave_requests (employee_id, leave_type_id, balance_year, start_date, end_date,
                             wage_per_day_applied, reason, status, submitted_at,
                             assigned_reviewer_id, reviewed_by, reviewed_at, review_remarks)
-SELECT @elena_id, @vacation, YEAR(CURDATE()),
-       STR_TO_DATE(CONCAT(YEAR(CURDATE()), '-02-09'), '%Y-%m-%d'),
-       STR_TO_DATE(CONCAT(YEAR(CURDATE()), '-02-10'), '%Y-%m-%d'),
+SELECT @elena_id, @vacation, YEAR(@elena_start),
+       @elena_start,
+       @elena_start + INTERVAL 1 DAY,
        1400.00, 'Medical check-up (demo)', 'Approved', NOW() - INTERVAL 3 DAY,
        @admin_id, @admin_id, TIMESTAMP(CURDATE(), '00:05:00'), 'Approved. Take care.'
 WHERE @elena_id IS NOT NULL AND @admin_id IS NOT NULL AND @vacation IS NOT NULL

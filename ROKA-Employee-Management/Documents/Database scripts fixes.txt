@@ -1,0 +1,122 @@
+DATABASE SCRIPTS - FIXES AFTER THE HR ADMIN PAGES MERGE (PR #10)
+=================================================================
+
+The HR Admin pages added four SQL scripts. They worked, but did not follow the
+way the earlier scripts were made, and two of them had bugs. This file lists
+what was changed and why.
+
+
+1. NEW SCRIPT ORDER (the number is now the run order)
+-----------------------------------------------------
+
+  Before                              After
+  01_create_schema.sql                01_create_schema.sql         (unchanged name)
+  02_seed_login_accounts.sql          02_seed_login_accounts.sql   (unchanged name)
+  03_add_leave_segment_link.sql       03_add_leave_segment_link.sql
+  03_seed_admin_demo.sql              05_seed_admin_demo.sql       (renamed)
+  04_leave_config.sql                 04_leave_config.sql
+  05_seed_review_queue_demo.sql       06_seed_review_queue_demo.sql (renamed)
+  06_audit_append_only.sql            (deleted, see d)
+
+  01  create the database                 always (fresh database)
+  02  login accounts, leave types         always (demo data)
+  03  leave segment link column           ONLY for a database made before it existed
+  04  leave_types config columns          ONLY for a database made before it existed
+  05  Admin dashboard demo data           optional
+  06  Review Queue demo data              optional, needs 05
+
+Why: two scripts were both numbered 03, so "run after 03" was unclear.
+The renames were done with git mv, so the file history is kept.
+
+
+2. WHAT WAS FIXED
+-----------------
+
+a) Two scripts numbered 03
+   Fixed by the renumbering above. 06 now says "run after 01, 02 and 05".
+
+b) 01_create_schema.sql did not have the new leave_types columns
+   04_leave_config.sql added max_carryover_days and allow_adjustments, but 01 was
+   not updated, so a database rebuilt from 01 was missing them. The earlier rule
+   (used for linked_leave_request_id) is: put the column in 01 AND give a separate
+   upgrade script for existing databases. Both columns are now in 01.
+   04 is now an upgrade script only, like 03.
+   Note: 04 is REQUIRED on an older database. Without it the Leave Configuration
+   page shows an error and the audit log cannot record leave type changes.
+
+c) 04_leave_config.sql mixed table changes with demo data
+   Table changes and demo data were always in separate files (01 / 02).
+   The demo values (Vacation Leave carries 5 days, inactive "Bereavement Leave")
+   moved from 04 to 05_seed_admin_demo.sql. Running 04 on a real database now
+   changes the table only.
+
+d) The audit triggers went against the rule written in 01
+   01 says "NO triggers": every rule lives in the application. To keep that rule,
+   06_audit_append_only.sql (two triggers that blocked editing or deleting
+   audit_events rows) was deleted. The app itself still only ever adds audit rows.
+   Also updated the audit_events comment in 01, which still said the app does
+   not write to it yet.
+   If you already ran the old 06_audit_append_only.sql on your database, remove
+   the triggers with:
+     DROP TRIGGER IF EXISTS trg_audit_events_no_update;
+     DROP TRIGGER IF EXISTS trg_audit_events_no_delete;
+
+e) Some scripts could be run twice and some could not
+   Every script except 01 can now be run again safely: rows that already exist
+   are skipped, and columns that already exist are not added again.
+   01 is different on purpose: it deletes and rebuilds the whole database.
+   02 and 05 also no longer overwrite a fallback manager that was changed later
+   on the Coverage page.
+
+f) BUG: demo leave crossing 31 December (05, was 03_seed_admin_demo.sql)
+   Mark Ernes's leave was "today + 20 days" for 3 days. Run on 10 December that
+   is 30 Dec - 1 Jan, saved as ONE row in the old year. The app always splits
+   such a leave into two linked rows, so the seed made data the app never would.
+   Now every demo leave that would cross 31 December starts on 4 January instead.
+
+g) BUG: wrong label in the check query (05)
+   The column "direct_reports" counted employees with NO manager.
+   Renamed to "employees_without_manager".
+
+h) Human Resources department not mentioned (05)
+   The script creates a Human Resources department (only the HR Admin, no
+   fallback manager) but the header did not say so. Now it does.
+
+i) Demo leave dated before it was submitted (06, was 05_seed_review_queue_demo.sql)
+   Elena's approved leave was 9-10 February, but submitted 3 days ago.
+   It now starts about a month from today (and also never crosses 31 December).
+
+
+3. WHAT TO RUN ON YOUR OWN DATABASE
+-----------------------------------
+
+  Building a new database:   01, 02, then 05 and 06 if you want demo data.
+  Keeping your database:     03 and 04 (safe even if you ran them before),
+                             then 05 and 06 if you want demo data.
+
+
+4. HOW IT WAS TESTED
+--------------------
+
+Both cases were run on a temporary database (roka_ems_scriptcheck), which was
+deleted afterwards:
+
+  - Fresh database: 01, 02, 05, 06, then 02-06 a second time.
+    No errors, and the row counts were the same after the second run.
+  - Old database (01 from commit 4d1c7a2, the old 02), then 03-06.
+    No errors.
+
+In both cases: no demo leave crosses 31 December, no leave is dated before it
+was submitted, and the leave_types demo values are there.
+(The tests were run while the trigger script still existed; it was deleted
+afterwards. No other script depends on it.)
+
+
+5. NOT CHANGED
+--------------
+
+- 03_add_leave_segment_link.sql still has no header comment, because commit
+  c48210a ("Clean up only for sql") removed it on purpose.
+- No application code was changed. The error message in
+  Data/AdminLeaveConfigRepository.cs still points to 04_leave_config.sql,
+  which kept its name.
