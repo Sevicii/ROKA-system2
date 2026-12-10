@@ -1,0 +1,76 @@
+﻿/* =========================================================
+   ROKA – Admin dashboard: queue PREVIEW panel
+   Place at: wwwroot/css/queuepreview.css
+
+   The dashboard only shows the newest pending requests with a link to the
+   Admin Review Queue page. This file styles the two things admin.css has no
+   rule for: the links that look like buttons ("Open", "Open full queue")
+   and the "Showing 5 of N" note. It does not depend on which version of
+   admin.css is installed.
+   ========================================================= */
+
+/* ---------- "Open full queue" (panel header) ---------- */
+
+.admin-queue .admin-queue-open-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.3rem;
+    padding: 0 1.05rem;
+    font-size: 0.85rem;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    border-radius: 0.5rem;
+}
+
+    .admin-queue .admin-queue-open-all svg {
+        width: 1rem;
+        height: 1rem;
+        flex: none;
+        transition: transform 0.15s ease;
+    }
+
+    .admin-queue .admin-queue-open-all:hover svg,
+    .admin-queue .admin-queue-open-all:focus-visible svg {
+        transform: translateX(0.2rem);
+    }
+
+/* ---------- "Open" (row action) ---------- */
+/* The row buttons are links here, so they need the button box that <button> has by default. */
+
+.admin-queue a.admin-row-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 4.5rem;
+    line-height: 1;
+    text-decoration: none;
+    box-sizing: border-box;
+}
+
+/* Claimed by another Admin: still openable, but quieter than the actionable rows. */
+.admin-queue a.admin-row-button--view {
+    color: var(--roka-navy, #0f3f6e);
+    background: #fff;
+    border: 1px solid rgba(15, 63, 110, 0.35);
+}
+
+    .admin-queue a.admin-row-button--view:hover {
+        background: #f3f6f9;
+        filter: none;
+    }
+
+/* ---------- "Showing 5 of N" ---------- */
+
+.admin-queue .admin-queue-more {
+    margin: 0.75rem 0 0;
+}
+
+@media (max-width: 700px) {
+    .admin-queue .admin-queue-open-all {
+        width: 100%;
+        justify-content: center;
+    }
+}

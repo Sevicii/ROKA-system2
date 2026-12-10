@@ -1,0 +1,228 @@
+﻿@model AuditLogViewModel
+@using ROKA_Employee_Management.Models
+@{
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    ViewData["Title"] = "Audit Log";
+    ViewData["Subtitle"] = "HR Admin · Immutable Activity, Routing, Account & Decision Trail";
+    ViewData["ActiveNav"] = "audit";
+    ViewData["SearchPlaceholder"] = "Search audit logs, actors, IDs...";
+    ViewData["HasNotifications"] = Model.HasNotifications;
+    ViewData["PendingCount"] = Model.PendingAdminReview;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/auditlog.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script src="~/js/auditlog.js" asp-append-version="true"></script>
+}
+
+@section TopbarActions {
+    @* A plain link: the browser downloads the file. auditlog.js adds the selected tab and the search to the address. *@
+    <a id="al-export" class="dash-button al-export-button" data-testid="al-export" href="@Url.Action("AuditLogExport", "Admin")" download>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 4v10.5M7.5 10.5 12 15l4.5-4.5M4.5 19.5h15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        Export CSV
+    </a>
+}
+
+<main id="dash-content" class="dash-content admin-content al-content">
+
+    <!-- ========== Stat cards (this calendar month) ========== -->
+    <section id="al-stats" class="dash-stats admin-stats al-stats" aria-label="Audit summary">
+
+        <article id="al-stat-logged" class="dash-stat" data-testid="al-stat-logged" title="Entries written in @Model.MonthLabel">
+            <span class="dash-stat-icon dash-stat-icon--blue">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M7 3.5h7.2L19 8.3V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 7 20V3.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+                    <path d="M14 3.7V8.5h4.8M9.6 12.5h6M9.6 15.8h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Logged Events (Mo)</p>
+                <p id="al-stat-logged-value" class="dash-stat-value" data-testid="al-stat-logged-value">@Model.LoggedLabel</p>
+                <p class="dash-stat-note">Append-only audit records</p>
+            </div>
+        </article>
+
+        <article id="al-stat-decisions" class="dash-stat" data-testid="al-stat-decisions" title="Approvals and rejections in @Model.MonthLabel">
+            <span class="dash-stat-icon dash-stat-icon--blue">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3.5" y="5" width="17" height="15.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <path d="M3.5 10h17M8 3v4M16 3v4M9 15.2l2.2 2.2 4-4.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Finalized Decisions</p>
+                <p id="al-stat-decisions-value" class="dash-stat-value" data-testid="al-stat-decisions-value">@Model.DecisionsLabel</p>
+                <p class="dash-stat-note">Approved &amp; rejected requests</p>
+            </div>
+        </article>
+
+        <article id="al-stat-accounts" class="dash-stat" data-testid="al-stat-accounts" title="Account and role entries in @Model.MonthLabel">
+            <span class="dash-stat-icon dash-stat-icon--teal">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="9" cy="8.5" r="3.4" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <path d="M3 19.5c.4-3.3 2.9-5.3 6-5.3s5.6 2 6 5.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                    <path d="M15.5 5.3a3.2 3.2 0 0 1 0 6.1M17.5 14.6c2 .6 3.3 2.3 3.6 4.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Account &amp; Role Edits</p>
+                <p id="al-stat-accounts-value" class="dash-stat-value" data-testid="al-stat-accounts-value">@Model.AccountEditsLabel</p>
+                <p class="dash-stat-note">Employee &amp; Manager scope</p>
+            </div>
+        </article>
+
+        <article id="al-stat-coverage" class="dash-stat" data-testid="al-stat-coverage" title="Coverage and routing entries in @Model.MonthLabel">
+            <span class="dash-stat-icon dash-stat-icon--teal">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="6.5" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <circle cx="17.5" cy="6" r="2.8" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <circle cx="17.5" cy="18" r="2.8" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <path d="m9 10.6 6-3.2M9 13.4l6 3.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Coverage &amp; Routing</p>
+                <p id="al-stat-coverage-value" class="dash-stat-value" data-testid="al-stat-coverage-value">@Model.CoverageLabel</p>
+                <p class="dash-stat-note">Fallback &amp; queue re-evaluations</p>
+            </div>
+        </article>
+    </section>
+
+    <!-- ========== Immutable activity trail ========== -->
+    <section id="al-directory" class="dash-panel al-directory" data-testid="al-directory" aria-labelledby="al-directory-title"
+             data-export-url="@Url.Action("AuditLogExport", "Admin")"
+             data-total="@Model.TotalEvents">
+
+        <h2 id="al-directory-title" class="dash-panel-title">Immutable Activity Trail</h2>
+
+        <div class="al-toolbar">
+            <div class="al-search">
+                <svg class="al-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2" />
+                    <path d="M15.5 15.5 21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+                <input id="al-search" class="al-search-input" data-testid="al-search" type="search"
+                       placeholder="Search audit trail..." aria-label="Search the audit trail" />
+            </div>
+
+            <div class="al-filters">
+                <div class="portal-tabs al-tabs" role="group" aria-label="Filter by event type">
+                    <button type="button" class="is-active" data-al-filter="all" aria-pressed="true" data-testid="al-filter-all">All Events</button>
+                    <button type="button" data-al-filter="decisions" aria-pressed="false" data-testid="al-filter-decisions">Decisions</button>
+                    <button type="button" data-al-filter="accounts" aria-pressed="false" data-testid="al-filter-accounts">Accounts</button>
+                    <button type="button" data-al-filter="coverage" aria-pressed="false" data-testid="al-filter-coverage">Coverage</button>
+                    <button type="button" data-al-filter="leave" aria-pressed="false" data-testid="al-filter-leave">Leave Credits</button>
+                </div>
+
+                <div id="al-sort" class="admin-sort">
+                    <button id="al-sort-button" class="al-sort-button" data-testid="al-sort-button" type="button"
+                            aria-haspopup="menu" aria-expanded="false" aria-controls="al-sort-menu">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 7h16M7 12h10M10 17h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                        </svg>
+                        Sort
+                    </button>
+
+                    <div id="al-sort-menu" class="admin-menu" data-testid="al-sort-menu"
+                         role="menu" aria-labelledby="al-sort-button" hidden>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="true" data-al-sort="default">Newest first</button>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="false" data-al-sort="oldest">Oldest first</button>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="false" data-al-sort="category">Category (A–Z)</button>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="false" data-al-sort="actor">Actor (A–Z)</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="dash-table-scroll al-table-scroll">
+            <table id="al-table" class="dash-table al-table" data-testid="al-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Timestamp</th>
+                        <th scope="col">Actor &amp; Role</th>
+                        <th scope="col">Event Category</th>
+                        <th scope="col">Target / Summary</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="al-body">
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr data-id="@r.EventId" data-tab="@r.TabKey" data-category="@r.CategoryLabel" data-when="@r.When"
+                            data-iso="@r.WhenIso" data-actor="@r.Actor" data-event="@r.EventType" data-target="@r.Target"
+                            data-summary="@r.Summary" data-reason="@r.Reason" data-changes="@r.ChangesJson"
+                            data-search="@r.SearchText">
+                            <td class="al-when">@r.When</td>
+                            <td title="@r.Actor"><span class="al-clamp">@r.Actor</span></td>
+                            <td>@r.CategoryLabel</td>
+                            <td title="@r.Summary"><span class="al-clamp">@r.Summary</span></td>
+                            <td>
+                                <button type="button" class="al-view" data-al-action="view" aria-label="View audit entry @r.EventId">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                                        <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6" />
+                                    </svg>
+                                    View
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                    <tr id="al-empty" class="admin-empty" hidden="@(Model.Rows.Count > 0)">
+                        <td colspan="5"><span id="al-empty-text">No audit entries have been recorded yet.</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p id="al-cap" class="al-cap" hidden="@(!Model.IsCapped)">
+            Showing the newest @Model.Rows.Count of @Model.TotalEvents.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) entries. Export CSV has every entry of the selected tab.
+        </p>
+
+        <p class="admin-footnote">* Audit records are append-only, exclude login credentials, and preserve all historical wage snapshots and decisions.</p>
+    </section>
+</main>
+
+<!-- ========== View popup (read only) ========== -->
+<dialog id="al-view-dialog" class="dash-dialog al-dialog" data-testid="al-view-dialog" aria-labelledby="al-view-title">
+    <div class="dash-dialog-card">
+        <header class="dash-dialog-head">
+            <h2 id="al-view-title" class="dash-dialog-title">Audit entry</h2>
+            <button type="button" class="dash-dialog-close" data-al-close aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </button>
+        </header>
+
+        <dl class="dash-details">
+            <div><dt>Timestamp</dt><dd id="al-view-when" data-testid="al-view-when"></dd></div>
+            <div><dt>Actor &amp; Role</dt><dd id="al-view-actor"></dd></div>
+            <div><dt>Event Category</dt><dd id="al-view-category"></dd></div>
+            <div><dt>Event</dt><dd id="al-view-event"></dd></div>
+            <div class="dash-details-wide"><dt>Target</dt><dd id="al-view-target"></dd></div>
+            <div class="dash-details-wide"><dt>Summary</dt><dd id="al-view-summary" data-testid="al-view-summary"></dd></div>
+            <div id="al-view-reason-wrap" class="dash-details-wide" hidden>
+                <dt>Reason / note</dt><dd id="al-view-reason"></dd>
+            </div>
+        </dl>
+
+        <div id="al-view-changes-wrap" class="al-changes-wrap" hidden>
+            <h3 class="al-changes-title">What changed</h3>
+            <table class="al-changes" data-testid="al-view-changes">
+                <thead><tr><th scope="col">Field</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+                <tbody id="al-view-changes"></tbody>
+            </table>
+        </div>
+
+        <p class="al-note">This entry is read-only. Audit entries cannot be edited or deleted, and they never contain passwords.</p>
+
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-al-close>Close</button>
+        </footer>
+    </div>
+</dialog>
+
+<div id="admin-toast" class="dash-toast" role="status" hidden></div>

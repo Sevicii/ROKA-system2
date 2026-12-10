@@ -14,6 +14,10 @@ namespace ROKA_Employee_Management.Data
     /// Safety net (rule R8): every UPDATE and DELETE below includes
     /// "status = 'Pending'", so a request that was reviewed a moment ago is never
     /// changed. Those methods return how many rows changed; 0 means "not changed".
+    ///
+    /// Audit (workflow sections 9 and 10): filing a request writes a "routing.assigned" entry and every
+    /// decision writes a "decision.approved" / "decision.rejected" entry (Data/AuditWriter.cs), in the SAME
+    /// transaction as the change, so a change and its audit entry are saved together or not at all.
     /// </summary>
     public class RequestRepository
     {
@@ -214,7 +218,10 @@ namespace ROKA_Employee_Management.Data
                 SELECT LAST_INSERT_ID();";
 
             using var connection = new MySqlConnection(_connectionString);
-            return await connection.ExecuteScalarAsync<int>(sql, new
+            await connection.OpenAsync();
+            using var transaction = await connection.BeginTransactionAsync();
+
+            var id = await connection.ExecuteScalarAsync<int>(sql, new
             {
                 EmployeeId = employeeId,
                 LeaveTypeId = leaveTypeId,
@@ -224,7 +231,13 @@ namespace ROKA_Employee_Management.Data
                 WagePerDay = wagePerDay,
                 Reason = reason,
                 ReviewerId = reviewerId
-            });
+            }, transaction);
+
+            // Audit: who the router picked (actor NULL = the system router).
+            await AuditWriter.RecordRoutingAsync(connection, transaction, AuditEvents.RoutingAssigned, null, RequestTypes.Leave, id);
+
+            await transaction.CommitAsync();
+            return id;
         }
 
         /// <summary>
@@ -280,14 +293,23 @@ namespace ROKA_Employee_Management.Data
                 SELECT LAST_INSERT_ID();";
 
             using var connection = new MySqlConnection(_connectionString);
-            return await connection.ExecuteScalarAsync<int>(sql, new
+            await connection.OpenAsync();
+            using var transaction = await connection.BeginTransactionAsync();
+
+            var id = await connection.ExecuteScalarAsync<int>(sql, new
             {
                 EmployeeId = employeeId,
                 StartAt = startAt,
                 EndAt = endAt,
                 Reason = reason,
                 ReviewerId = reviewerId
-            });
+            }, transaction);
+
+            // Audit: who the router picked (actor NULL = the system router).
+            await AuditWriter.RecordRoutingAsync(connection, transaction, AuditEvents.RoutingAssigned, null, requestType, id);
+
+            await transaction.CommitAsync();
+            return id;
         }
 
         /// <summary>Changes a Pending leave request of this employee. Returns rows changed (0 or 1).</summary>
@@ -368,8 +390,18 @@ namespace ROKA_Employee_Management.Data
         public async Task<int> DecideAsync(string requestType, int requestId, int reviewerId, string status, string? remarks)
         {
             using var connection = new MySqlConnection(_connectionString);
-            return await connection.ExecuteAsync(DecideSql(requestType),
-                new { RequestId = requestId, ReviewerId = reviewerId, Status = status, Remarks = remarks });
+            await connection.OpenAsync();
+            using var transaction = await connection.BeginTransactionAsync();
+
+            var changed = await connection.ExecuteAsync(DecideSql(requestType),
+                new { RequestId = requestId, ReviewerId = reviewerId, Status = status, Remarks = remarks }, transaction);
+
+            // Audit: only when this call really decided the request (0 rows = someone decided it first).
+            if (changed == 1)
+                await AuditWriter.RecordDecisionAsync(connection, transaction, reviewerId, requestType, requestId, status, remarks);
+
+            await transaction.CommitAsync();
+            return changed;
         }
 
         private static string DecideSql(string requestType)
@@ -426,6 +458,9 @@ namespace ROKA_Employee_Management.Data
             var changed = await connection.ExecuteAsync(DecideSql(RequestTypes.Leave),
                 new { RequestId = request.RequestId, ReviewerId = reviewerId, Status = "Approved", Remarks = remarks },
                 transaction);
+
+            if (changed == 1)
+                await AuditWriter.RecordDecisionAsync(connection, transaction, reviewerId, RequestTypes.Leave, request.RequestId, "Approved", remarks);
 
             await transaction.CommitAsync();
             return changed == 1 ? LeaveApproval.Approved : LeaveApproval.NoLongerPending;

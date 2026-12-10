@@ -1,0 +1,556 @@
+﻿/* =========================================================
+   ROKA – Admin "Accounts & Profiles"
+   Place at: wwwroot/css/accounts.css
+
+   Linked only from Views/Admin/Accounts.cshtml (section Styles), after dashboard.css,
+   portal.css and admin.css. It reuses their tokens and the same rem scale and only adds
+   what this page needs: the Create Account button, the directory toolbar, the table,
+   the status pills, the on/off switch and the Create / Edit / View popups.
+   ========================================================= */
+
+/* ---------- Header: this page's search box is a little narrower, the button sits next to it ---------- */
+
+.admin-search {
+    width: 20.8rem;
+}
+
+    .admin-search .dash-search-input {
+        padding: 0 0.6rem 0 3rem;
+        font-size: 1.12rem;
+    }
+
+.acct-create-button {
+    justify-content: center;
+    gap: 0.75rem;
+    width: 11.9rem;
+    height: 3.25rem;
+    padding: 0 1rem;
+    font-size: 1.16rem;
+    font-weight: 500;
+    white-space: nowrap;
+    background: linear-gradient(100deg, #143a64 0%, #1a6a82 55%, #22a597 100%);
+    border-radius: 0.7rem;
+    box-shadow: 0 0.4rem 1rem rgba(15, 63, 110, 0.22);
+}
+
+    .acct-create-button svg {
+        width: 1.2rem;
+        height: 1.2rem;
+        flex: none;
+    }
+
+    .acct-create-button:focus-visible {
+        outline: 0.19rem solid rgba(31, 154, 146, 0.5);
+        outline-offset: 0.15rem;
+    }
+
+/* ---------- Stat tiles ---------- */
+
+/* Self-contained, so the page looks right whichever version of admin.css is installed. */
+.acct-content .dash-stat-icon svg {
+    width: 2.45rem;
+    height: 2.45rem;
+    flex: none;
+}
+
+.acct-content .dash-stat-icon--slate,
+.acct-content .dash-stat-icon--blue {
+    color: #5a7cab;
+    background: #dbe5f4;
+}
+
+.acct-content .dash-stat-icon--teal {
+    color: #2a8a85;
+    background: #d5ede9;
+}
+
+.acct-content .dash-stat-icon--coral {
+    color: #e5705f;
+    background: #fbe1dc;
+}
+
+/* ---------- Directory panel ---------- */
+
+/* The mockup leaves a wider gap between the stat cards and the directory than between the cards. */
+.acct-content .acct-directory {
+    margin-top: 1.5rem;
+    padding-bottom: 1.15rem;
+}
+
+.acct-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.8rem 1rem;
+    margin-top: 1.2rem;
+}
+
+.acct-search {
+    position: relative;
+    width: 25.8rem;
+    max-width: 100%;
+}
+
+.acct-search-icon {
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    width: 1.25rem;
+    height: 1.25rem;
+    color: #7d93ad;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.acct-search-input {
+    display: block;
+    width: 100%;
+    height: 2.55rem;
+    padding: 0 1rem 0 3.1rem;
+    font: inherit;
+    font-size: 1.05rem;
+    color: var(--roka-text);
+    text-overflow: ellipsis;
+    background: rgba(255, 255, 255, 0.55);
+    border: 0.1rem solid #bccbdb;
+    border-radius: 0.55rem;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+    .acct-search-input::placeholder {
+        color: #70849c;
+        opacity: 1;
+    }
+
+    .acct-search-input:focus {
+        border-color: var(--roka-teal);
+        box-shadow: 0 0 0 0.2rem rgba(31, 154, 146, 0.2);
+    }
+
+    /* The browser's own clear (x) button is replaced by the Escape key / empty box. */
+    .acct-search-input::-webkit-search-cancel-button {
+        -webkit-appearance: none;
+    }
+
+.acct-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+}
+
+/* Two pills. The first one has the stronger outline, as in the mockup. */
+.acct-tabs {
+    flex-wrap: nowrap;
+    gap: 0.1rem;
+    padding: 0.18rem;
+    background: rgba(255, 255, 255, 0.5);
+    border: 0.1rem solid rgba(15, 63, 110, 0.2);
+    border-radius: 999px;
+}
+
+    .acct-tabs:first-of-type {
+        border-color: rgba(15, 63, 110, 0.55);
+    }
+
+    .acct-tabs button {
+        padding: 0.34rem 0.85rem;
+        font-size: 0.95rem;
+        line-height: 1.2;
+        white-space: nowrap;
+        color: #1c2c44;
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+        .acct-tabs button:hover:not(.is-active) {
+            background: rgba(15, 63, 110, 0.07);
+        }
+
+        .acct-tabs button.is-active {
+            color: #fff;
+            background: linear-gradient(110deg, #17526c, #1b8f8f);
+            box-shadow: 0 0.2rem 0.45rem rgba(21, 60, 81, 0.2);
+        }
+
+        .acct-tabs button:focus-visible {
+            outline: 0.15rem solid var(--roka-teal);
+            outline-offset: 0.1rem;
+        }
+
+/* Outlined, not filled (the dashboard's Sort button is the dark one). */
+.acct-sort-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    height: 2.35rem;
+    padding: 0 0.8rem;
+    font: inherit;
+    font-size: 0.92rem;
+    color: #4a5e78;
+    background: rgba(255, 255, 255, 0.55);
+    border: 0.1rem solid #b8c6d6;
+    border-radius: 0.55rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+    .acct-sort-button svg {
+        width: 1.05rem;
+        height: 1.05rem;
+        flex: none;
+    }
+
+    .acct-sort-button:hover,
+    .acct-sort-button[aria-expanded="true"] {
+        background: #fff;
+        border-color: #8fa5bd;
+    }
+
+    .acct-sort-button:focus-visible {
+        outline: 0.15rem solid var(--roka-teal);
+        outline-offset: 0.1rem;
+    }
+
+/* ---------- Table ---------- */
+
+/* About four rows fit on a 1080p screen; more rows scroll inside the panel (the header stays) so the
+   page itself keeps the height of the window. */
+.acct-table-scroll {
+    margin-top: 1.25rem;
+    max-height: max(15rem, calc(100vh - 36rem));
+    overflow: auto;
+}
+
+.acct-table {
+    min-width: 62rem;
+    table-layout: fixed;
+    font-size: 1rem;
+    border-bottom: 0.12rem solid #ccd4de;
+}
+
+.acct-directory .admin-footnote {
+    margin-top: 1.1rem;
+    font-size: 0.85rem;
+}
+
+.acct-table th:nth-child(1) {
+    width: 16.3%;
+}
+
+.acct-table th:nth-child(2) {
+    width: 9.7%;
+}
+
+.acct-table th:nth-child(3) {
+    width: 31.1%;
+}
+
+.acct-table th:nth-child(4) {
+    width: 11.1%;
+}
+
+.acct-table th:nth-child(5) {
+    width: 10.5%;
+}
+
+.acct-table th:nth-child(6) {
+    width: 21.3%;
+}
+
+.acct-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: 2.5rem;
+    padding: 0 0.6rem;
+    font-size: 1rem;
+    font-weight: 500;
+    color: #1c2c44;
+    white-space: nowrap;
+    background: #e8edf3;
+    border-bottom: 0.1rem solid #c3ccd6;
+}
+
+.acct-table tbody td {
+    height: 4.27rem;
+    padding: 0 0.6rem;
+    font-size: 1.03rem;
+    color: #14243a;
+    border-top: 0.12rem solid #ccd4de;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.acct-table tbody tr:first-child td {
+    border-top: 0;
+}
+
+/* Keeps the focus ring of the switch from being cut off. */
+.acct-table tbody td:last-child {
+    overflow: visible;
+}
+
+.acct-table tbody tr:hover td {
+    background: rgba(255, 255, 255, 0.45);
+}
+
+.acct-table .employee-cell {
+    gap: 0.6rem;
+    min-width: 0;
+}
+
+    .acct-table .employee-cell img {
+        width: 1.9rem;
+        height: 1.9rem;
+        flex: none;
+        object-fit: cover;
+        border-radius: 50%;
+    }
+
+.acct-wage {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Status pills */
+.acct-status {
+    display: inline-block;
+    padding: 0.2rem 0.8rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    line-height: 1.3;
+    border-radius: 999px;
+}
+
+.acct-status--active {
+    color: #2c8a52;
+    background: #d9f1df;
+}
+
+.acct-status--inactive {
+    color: #5d6b7d;
+    background: #e3e8ee;
+}
+
+/* View / Edit / switch */
+.acct-actions {
+    display: flex;
+    align-items: center;
+    gap: 1.75rem;
+}
+
+.acct-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.2rem 0;
+    font: inherit;
+    font-size: 1rem;
+    color: #1c2c44;
+    background: transparent;
+    border: 0;
+    border-radius: 0.3rem;
+    cursor: pointer;
+}
+
+    .acct-link svg {
+        width: 1.3rem;
+        height: 1.3rem;
+        flex: none;
+        color: #4a5e78;
+    }
+
+    .acct-link:hover {
+        color: var(--roka-navy);
+    }
+
+        .acct-link:hover svg {
+            color: var(--roka-teal);
+        }
+
+    .acct-link:focus-visible,
+    .acct-switch:focus-visible {
+        outline: 0.15rem solid var(--roka-teal);
+        outline-offset: 0.15rem;
+    }
+
+.acct-switch {
+    position: relative;
+    flex: none;
+    width: 2.8rem;
+    height: 1.55rem;
+    padding: 0;
+    background: #a9b5c5;
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 0.18s ease;
+}
+
+    .acct-switch::after {
+        content: "";
+        position: absolute;
+        top: 0.2rem;
+        left: 0.2rem;
+        width: 1.15rem;
+        height: 1.15rem;
+        background: #fff;
+        border-radius: 50%;
+        box-shadow: 0 0.1rem 0.25rem rgba(15, 43, 75, 0.3);
+        transition: transform 0.18s ease;
+    }
+
+    .acct-switch[aria-checked="true"] {
+        background: #1a6176;
+    }
+
+        .acct-switch[aria-checked="true"]::after {
+            transform: translateX(1.25rem);
+        }
+
+    .acct-switch:disabled {
+        opacity: 0.55;
+        cursor: progress;
+    }
+
+/* ---------- Create / Edit / View popups ---------- */
+
+.acct-dialog {
+    width: 44rem;
+}
+
+    .acct-dialog .dash-dialog-card {
+        max-height: calc(100vh - 3rem);
+        overflow-y: auto;
+    }
+
+.acct-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 1.25rem;
+    margin-top: 1.25rem;
+}
+
+.acct-field {
+    min-width: 0;
+}
+
+.acct-field--wide {
+    grid-column: 1 / -1;
+}
+
+.acct-field .dash-label {
+    margin: 0 0 0.35rem;
+}
+
+.acct-input {
+    display: block;
+    width: 100%;
+    height: 2.75rem;
+    padding: 0 0.9rem;
+    font: inherit;
+    font-size: 1rem;
+    color: var(--roka-text);
+    background: #fff;
+    border: 1px solid #aab6c6;
+    border-radius: 0.6rem;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+select.acct-input {
+    padding-right: 0.4rem;
+}
+
+.acct-input:focus {
+    border-color: var(--roka-teal);
+    box-shadow: 0 0 0 0.2rem rgba(31, 154, 146, 0.2);
+}
+
+.acct-input[aria-invalid="true"] {
+    border-color: var(--roka-danger);
+}
+
+.acct-input:disabled {
+    color: var(--roka-text-muted);
+    background: #eef1f5;
+    cursor: not-allowed;
+}
+
+.acct-static {
+    margin: 0;
+    padding: 0.65rem 0;
+    font-size: 1.05rem;
+    color: var(--roka-text);
+}
+
+.acct-password {
+    display: flex;
+    gap: 0.6rem;
+}
+
+    .acct-password .acct-input {
+        flex: 1;
+    }
+
+.acct-mini-button {
+    flex: none;
+    height: 2.75rem;
+    padding: 0 1rem;
+    font: inherit;
+    font-size: 0.95rem;
+    color: var(--roka-navy);
+    background: rgba(15, 63, 110, 0.06);
+    border: 1px solid #aab6c6;
+    border-radius: 0.6rem;
+    cursor: pointer;
+}
+
+    .acct-mini-button:hover {
+        background: rgba(15, 63, 110, 0.12);
+    }
+
+.acct-hint {
+    margin: 0.4rem 0 0;
+    font-size: 0.85rem;
+    color: var(--roka-text-muted);
+}
+
+#acct-form-error {
+    margin-top: 1rem;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1100px) {
+    .admin-search {
+        width: 15rem;
+    }
+}
+
+@media (max-width: 860px) {
+    .acct-create-button {
+        width: auto;
+        padding: 0 1.2rem;
+    }
+
+    .admin-search {
+        width: 100%;
+    }
+
+    .dash-topbar-tools {
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 700px) {
+    .acct-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .acct-search {
+        width: 100%;
+    }
+}

@@ -1,0 +1,485 @@
+﻿/* =========================================================
+   ROKA – Admin "Audit Log"
+   Place at: wwwroot/css/auditlog.css
+
+   Linked only from Views/Admin/AuditLog.cshtml (section Styles), after dashboard.css,
+   portal.css and admin.css. It reuses their tokens and the same rem scale and only adds
+   what this page needs: the Export CSV button in the top bar, the four stat tiles, the search
+   box + filter tabs + Sort button, the activity table and the read-only View popup.
+   (The same look as myrequests.css and coverage.css on purpose; the pages do not depend on each other.)
+
+   The active filter tab and the Sort button share ONE gradient (--al-brand), so they always match.
+   ========================================================= */
+
+.al-content {
+    --al-brand: linear-gradient(110deg, #143a64 0%, #1a6a82 60%, #1f8f8f 100%);
+}
+
+/* ---------- Header ---------- */
+
+/* A narrower search box than the other Admin pages, so the placeholder has to fit. */
+.admin-search {
+    width: 19.75rem;
+}
+
+    .admin-search .dash-search-input {
+        padding: 0 0.6rem 0 3.1rem;
+        font-size: 1.05rem;
+    }
+
+/* ---------- Export CSV button (in the top bar, next to the search box) ---------- */
+
+.al-export-button {
+    justify-content: center;
+    gap: 0.65rem;
+    width: 10.4rem;
+    height: 3.25rem;
+    padding: 0 1rem;
+    font-size: 1.16rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    background: linear-gradient(100deg, #143a64 0%, #1a6a82 55%, #22a597 100%);
+    border-radius: 0.7rem;
+    box-shadow: 0 0.4rem 1rem rgba(15, 63, 110, 0.22);
+}
+
+    .al-export-button svg {
+        width: 1.25rem;
+        height: 1.25rem;
+        flex: none;
+    }
+
+    .al-export-button:focus-visible {
+        outline: 0.19rem solid rgba(31, 154, 146, 0.5);
+        outline-offset: 0.15rem;
+    }
+
+/* ---------- Stat tiles (four) ---------- */
+
+/* Self-contained, so the page looks right whichever version of admin.css is installed. */
+.al-content .al-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.al-content .dash-stat-icon svg {
+    width: 2.45rem;
+    height: 2.45rem;
+    flex: none;
+}
+
+.al-content .dash-stat-icon--blue {
+    color: #5a7cab;
+    background: #dbe5f4;
+}
+
+.al-content .dash-stat-icon--teal {
+    color: #2a8a85;
+    background: #d5ede9;
+}
+
+/* The notes are a little larger than on the other pages and wrap onto two lines
+   ("Append-only audit records"), as in the mockup. */
+.al-stats .dash-stat {
+    min-height: 10.3rem;
+}
+
+.al-stats .dash-stat-note {
+    font-size: 1.08rem;
+    line-height: 1.25;
+}
+
+.al-stats .dash-stat-value {
+    line-height: 1.2;
+    white-space: normal;
+}
+
+/* ---------- Activity panel ---------- */
+
+.al-content .al-directory {
+    margin-top: 0.6rem;
+    padding-bottom: 1.15rem;
+}
+
+.al-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.8rem 1rem;
+    margin-top: 1.1rem;
+}
+
+/* White, outlined search box (panel search). */
+.al-search {
+    position: relative;
+    width: 23rem;
+    max-width: 100%;
+}
+
+.al-search-icon {
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    width: 1.25rem;
+    height: 1.25rem;
+    color: #70849c;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.al-search-input {
+    display: block;
+    width: 100%;
+    height: 2.75rem;
+    padding: 0 1rem 0 3.1rem;
+    font: inherit;
+    font-size: 1.1rem;
+    color: var(--roka-text);
+    text-overflow: ellipsis;
+    background: #fff;
+    border: 0.1rem solid #b9c8d9;
+    border-radius: 0.6rem;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+    .al-search-input::placeholder {
+        color: #70849c;
+        opacity: 1;
+    }
+
+    .al-search-input:focus {
+        border-color: var(--roka-teal);
+        box-shadow: 0 0 0 0.2rem rgba(31, 154, 146, 0.2);
+    }
+
+    /* The browser's own clear (x) button is replaced by the Escape key / empty box. */
+    .al-search-input::-webkit-search-cancel-button {
+        -webkit-appearance: none;
+    }
+
+.al-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+}
+
+/* One pill with five tabs. The active tab uses the same colour as the Sort button. */
+.al-tabs {
+    flex-wrap: nowrap;
+    gap: 0.1rem;
+    padding: 0.18rem;
+    background: rgba(255, 255, 255, 0.5);
+    border: 0.1rem solid rgba(15, 63, 110, 0.3);
+    border-radius: 999px;
+}
+
+    .al-tabs button {
+        padding: 0.38rem 0.9rem;
+        font-size: 0.98rem;
+        line-height: 1.2;
+        white-space: nowrap;
+        color: #1c2c44;
+    }
+
+        .al-tabs button:hover:not(.is-active) {
+            background: rgba(15, 63, 110, 0.07);
+        }
+
+        .al-tabs button.is-active {
+            color: #fff;
+            background: var(--al-brand);
+            box-shadow: 0 0.2rem 0.45rem rgba(15, 63, 110, 0.2);
+        }
+
+        .al-tabs button:focus-visible {
+            outline: 0.15rem solid var(--roka-teal);
+            outline-offset: 0.1rem;
+        }
+
+.al-sort-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.2rem;
+    padding: 0 0.75rem;
+    font: inherit;
+    font-size: 0.98rem;
+    font-weight: 500;
+    color: #fff;
+    background: var(--al-brand);
+    border: 0;
+    border-radius: 0.55rem;
+    box-shadow: 0 0.25rem 0.6rem rgba(15, 63, 110, 0.2);
+    cursor: pointer;
+    transition: filter 0.15s ease;
+}
+
+    .al-sort-button svg {
+        width: 1.1rem;
+        height: 1.1rem;
+        flex: none;
+    }
+
+    .al-sort-button:hover,
+    .al-sort-button[aria-expanded="true"] {
+        filter: brightness(1.12);
+    }
+
+    .al-sort-button:focus-visible {
+        outline: 0.15rem solid var(--roka-teal);
+        outline-offset: 0.15rem;
+    }
+
+/* ---------- Table ---------- */
+
+/* About four rows fit on a 1080p screen; more rows scroll inside the panel (the header stays) so the
+   page itself keeps the height of the window. */
+.al-table-scroll {
+    margin-top: 1.1rem;
+    max-height: max(16rem, calc(100vh - 36rem));
+    overflow: auto;
+}
+
+.al-table {
+    min-width: 62rem;
+    table-layout: fixed;
+    font-size: 1.05rem;
+    border-bottom: 0.12rem solid #ccd4de;
+}
+
+    .al-table th:nth-child(1) {
+        width: 18.5%;
+    }
+
+    .al-table th:nth-child(2) {
+        width: 14.8%;
+    }
+
+    .al-table th:nth-child(3) {
+        width: 14.4%;
+    }
+
+    .al-table th:nth-child(4) {
+        width: 42%;
+    }
+
+    .al-table th:nth-child(5) {
+        width: 10.3%;
+    }
+
+    .al-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        height: 2.9rem;
+        padding: 0 0.85rem;
+        font-size: 1.05rem;
+        font-weight: 500;
+        color: #1c2c44;
+        white-space: nowrap;
+        background: #eef2f6;
+        border-bottom: 0.12rem solid #c9d2dc;
+    }
+
+    .al-table tbody td {
+        height: 4rem;
+        padding: 0 0.85rem;
+        font-size: 1.1rem;
+        color: #14243a;
+        border-top: 0.12rem solid #ccd4de;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .al-table tbody tr:first-child td {
+        border-top: 0;
+    }
+
+    /* Keeps the focus ring of the View button from being cut off. */
+    .al-table tbody td:last-child {
+        overflow: visible;
+    }
+
+/* Real entries are longer than the mockup's ("Hana Villanueva (HR Admin)"): the actor and the summary may
+   use two lines, and only after that are they cut with an ellipsis (the full text is in the tooltip and
+   in the View popup). A short entry still takes one line, as in the mockup. */
+.al-clamp {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    line-height: 1.25;
+}
+
+.al-table tbody tr:hover td {
+    background: rgba(255, 255, 255, 0.45);
+}
+
+.al-directory .al-cap {
+    margin: 0.8rem 0 0;
+    font-size: 0.9rem;
+    color: var(--roka-text-muted);
+}
+
+.al-cap[hidden] {
+    display: none;
+}
+
+.al-directory .admin-footnote {
+    margin-top: 1.1rem;
+    font-size: 0.85rem;
+}
+
+/* View: outlined white button, as in the mockup. */
+.al-view {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    min-width: 5.3rem;
+    height: 2.3rem;
+    padding: 0 0.8rem;
+    font: inherit;
+    font-size: 1.05rem;
+    color: #1c2c44;
+    background: #fff;
+    border: 0.1rem solid #c4d0de;
+    border-radius: 0.5rem;
+    box-shadow: 0 0.1rem 0.3rem rgba(15, 63, 110, 0.08);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+    .al-view svg {
+        width: 1.3rem;
+        height: 1.3rem;
+        flex: none;
+        color: #1a5f8a;
+    }
+
+    .al-view:hover {
+        border-color: var(--roka-teal);
+        background: #f4fafa;
+    }
+
+    .al-view:focus-visible {
+        outline: 0.15rem solid var(--roka-teal);
+        outline-offset: 0.15rem;
+    }
+
+/* ---------- View popup (read only) ---------- */
+
+.al-dialog {
+    width: 44rem;
+}
+
+    .al-dialog .dash-dialog-card {
+        max-height: calc(100vh - 3rem);
+        overflow-y: auto;
+    }
+
+    .al-dialog dd {
+        overflow-wrap: anywhere;
+    }
+
+    .al-changes-wrap[hidden],
+    .al-dialog [hidden] {
+        display: none;
+    }
+
+.al-changes-title {
+    margin: 1.4rem 0 0.6rem;
+    padding-top: 1.1rem;
+    font-size: 1.05rem;
+    font-weight: 500;
+    color: var(--roka-navy);
+    border-top: 1px solid #d5dbe2;
+}
+
+.al-changes {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+}
+
+    .al-changes th,
+    .al-changes td {
+        padding: 0.5rem 0.7rem;
+        text-align: left;
+        vertical-align: top;
+        overflow-wrap: anywhere;
+        border-bottom: 1px solid #dde3ea;
+    }
+
+    .al-changes th {
+        font-weight: 500;
+        color: #1c2c44;
+        background: #eef2f6;
+    }
+
+        .al-changes th:nth-child(1),
+        .al-changes td:nth-child(1) {
+            width: 30%;
+            font-weight: 500;
+        }
+
+    .al-changes td:nth-child(2) {
+        color: var(--roka-text-muted);
+    }
+
+.al-note {
+    margin: 1rem 0 0;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    color: var(--roka-text-muted);
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1100px) {
+    .admin-search {
+        width: 15rem;
+    }
+
+    .al-content .al-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 860px) {
+    .al-export-button {
+        width: auto;
+        padding: 0 1.2rem;
+    }
+
+    .admin-search {
+        width: 100%;
+    }
+
+    .dash-topbar-tools {
+        flex-wrap: wrap;
+    }
+
+    .al-search {
+        width: 100%;
+    }
+}
+
+@media (max-width: 700px) {
+    .al-content .al-stats {
+        grid-template-columns: 1fr;
+    }
+
+    .al-tabs {
+        flex-wrap: wrap;
+        border-radius: 1rem;
+    }
+}

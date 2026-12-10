@@ -1,0 +1,259 @@
+﻿@model MyRequestsViewModel
+@using ROKA_Employee_Management.Models
+@{
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    ViewData["Title"] = "My Requests";
+    // The line break is kept by myrequests.css (white-space: pre-line); without the css it is just a space.
+    ViewData["Subtitle"] = "HR Admin · Personal Leave, Overtime &\nUndertime Applications (Peer Admin / Super Admin Review)";
+    ViewData["ActiveNav"] = "myrequests";
+    ViewData["SearchPlaceholder"] = "Search requests, history...";
+    ViewData["HasNotifications"] = Model.HasNotifications;
+    ViewData["PendingCount"] = Model.PendingAdminReview;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/myrequests.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script src="~/js/myrequests.js" asp-append-version="true"></script>
+}
+
+@section TopbarActions {
+    <button id="mr-new-button" type="button" class="dash-button mr-new-button" data-testid="mr-new-button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        New Request
+    </button>
+}
+
+@* Anti-forgery token read by myrequests.js for the New Request call *@
+@Html.AntiForgeryToken()
+
+<main id="dash-content" class="dash-content admin-content mr-content">
+
+    <!-- ========== Stat cards ========== -->
+    <section id="mr-stats" class="dash-stats admin-stats mr-stats" aria-label="My requests summary">
+
+        <article id="mr-stat-pending" class="dash-stat" data-testid="mr-stat-pending"
+                 title="Your own requests that no Admin has decided yet">
+            <span class="dash-stat-icon dash-stat-icon--peach">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.8" />
+                    <path d="M12 7.2V12l3.2 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">My Pending Requests</p>
+                <p id="mr-stat-pending-value" class="dash-stat-value" data-testid="mr-stat-pending-value">@Model.PendingCount</p>
+                <p class="dash-stat-note">Awaiting independent Admin review</p>
+            </div>
+        </article>
+
+        <article id="mr-stat-leave" class="dash-stat" data-testid="mr-stat-leave"
+                 title="@Model.LeaveBreakdown">
+            <span class="dash-stat-icon dash-stat-icon--green">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3.5" y="5" width="17" height="15.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <path d="M3.5 10h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                    <path d="M8 14h.01M12 14h.01M16 14h.01M8 17.2h.01M12 17.2h.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Remaining Leave Balance</p>
+                <p id="mr-stat-leave-value" class="dash-stat-value" data-testid="mr-stat-leave-value">@Model.LeaveLabel</p>
+                <p class="dash-stat-note">As of current date</p>
+            </div>
+        </article>
+
+        <article id="mr-stat-overtime" class="dash-stat" data-testid="mr-stat-overtime"
+                 title="Approved overtime that starts this month">
+            <span class="dash-stat-icon dash-stat-icon--blue">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.8" />
+                    <path d="M12 7.2V12l3.2 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">My Overtime (Month)</p>
+                <p id="mr-stat-overtime-value" class="dash-stat-value" data-testid="mr-stat-overtime-value">@Model.OvertimeLabel</p>
+                <p class="dash-stat-note">Current month total</p>
+            </div>
+        </article>
+    </section>
+
+    <!-- ========== My personal requests ========== -->
+    <section id="mr-directory" class="dash-panel mr-directory" data-testid="mr-directory" aria-labelledby="mr-directory-title"
+             data-create-url="@Url.Action("CreateMyRequest", "Admin")"
+             data-total="@Model.Rows.Count">
+
+        <div class="mr-head">
+            <h2 id="mr-directory-title" class="dash-panel-title">My Personal Requests</h2>
+
+            <div class="mr-filters">
+                <div class="portal-tabs mr-tabs" role="group" aria-label="Filter by status">
+                    <button type="button" class="is-active" data-mr-filter="pending" aria-pressed="true" data-testid="mr-filter-pending">Pending</button>
+                    <button type="button" data-mr-filter="approved" aria-pressed="false" data-testid="mr-filter-approved">Approved</button>
+                    <button type="button" data-mr-filter="rejected" aria-pressed="false" data-testid="mr-filter-rejected">Rejected</button>
+                    <button type="button" data-mr-filter="all" aria-pressed="false" data-testid="mr-filter-all">All</button>
+                </div>
+
+                <div id="mr-sort" class="admin-sort">
+                    <button id="mr-sort-button" class="mr-sort-button" data-testid="mr-sort-button" type="button"
+                            aria-haspopup="menu" aria-expanded="false" aria-controls="mr-sort-menu">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 7h16M7 12h10M10 17h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                        </svg>
+                        Sort
+                    </button>
+
+                    <div id="mr-sort-menu" class="admin-menu" data-testid="mr-sort-menu"
+                         role="menu" aria-labelledby="mr-sort-button" hidden>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="true" data-mr-sort="default">Newest first</button>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="false" data-mr-sort="oldest">Oldest first</button>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="false" data-mr-sort="type">Type (A–Z)</button>
+                        <button type="button" class="admin-menu-item" role="menuitemradio" aria-checked="false" data-mr-sort="status">Status (Pending first)</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="dash-table-scroll mr-table-scroll">
+            <table id="mr-table" class="dash-table mr-table" data-testid="mr-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Request ID</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Date &amp; Duration</th>
+                        <th scope="col">Reason</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="mr-body">
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr data-id="@r.RequestId" data-type="@r.Type" data-status="@r.StatusKey" data-leave-type="@r.LeaveTypeName"
+                            data-date="@r.DateAndDuration" data-reason="@r.Reason" data-submitted="@r.SubmittedOn"
+                            data-reviewer-label="@r.ReviewerLabel" data-reviewed-by="@r.ReviewedBy" data-reviewed-on="@r.ReviewedOn"
+                            data-remarks="@r.ReviewRemarks" data-search="@r.SearchText"
+                            hidden="@(r.StatusKey != "pending")">
+                            <td class="mr-id">@r.RequestId</td>
+                            <td>@r.Type</td>
+                            <td title="@r.DateAndDuration">@r.DateAndDuration</td>
+                            <td title="@r.Reason">@r.Reason</td>
+                            <td><span class="mr-status mr-status--@r.StatusKey">@r.StatusLabel</span></td>
+                            <td>
+                                <button type="button" class="mr-link" data-mr-action="view" aria-label="View request @r.RequestId">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                                        <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6" />
+                                    </svg>
+                                    View
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                    <tr id="mr-empty" class="admin-empty" hidden="@(Model.PendingCount > 0)">
+                        <td colspan="6"><span id="mr-empty-text">@(Model.Rows.Count == 0 ? "You have not filed any requests yet. Use New Request to file one." : "You have no pending requests.")</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="admin-footnote">* Saved requests remain read-only, including while Pending. Personal requests require another eligible HR Admin or Super Admin (no self-approve).</p>
+    </section>
+</main>
+
+<!-- ========== New Request popup ========== -->
+<dialog id="mr-new-dialog" class="dash-dialog mr-dialog" data-testid="mr-new-dialog" aria-labelledby="mr-new-title"
+        data-min-date="@Model.MinDate" data-min-datetime="@Model.MinDateTime">
+    <form id="mr-form" class="dash-dialog-card" novalidate autocomplete="off">
+        <header class="dash-dialog-head">
+            <h2 id="mr-new-title" class="dash-dialog-title">New request</h2>
+            <button type="button" class="dash-dialog-close" data-mr-close aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </button>
+        </header>
+        <p class="dash-dialog-summary">Your request is reviewed by another HR Admin or Super Admin, never by a Manager.</p>
+
+        <div class="mr-form-grid">
+            <div class="mr-field">
+                <label class="dash-label" for="mr-type">Request type</label>
+                <select id="mr-type" class="mr-input" data-testid="mr-type">
+                    <option value="Leave">Leave</option>
+                    <option value="Overtime">Overtime</option>
+                    <option value="Undertime">Undertime</option>
+                </select>
+            </div>
+
+            <div id="mr-leave-wrap" class="mr-field">
+                <label class="dash-label" for="mr-leave-type">Leave type</label>
+                <select id="mr-leave-type" class="mr-input" data-testid="mr-leave-type">
+                    <option value="">Choose a leave type</option>
+                    @foreach (var t in Model.LeaveTypes)
+                    {
+                        <option value="@t.Id">@t.Name</option>
+                    }
+                </select>
+            </div>
+
+            <div class="mr-field">
+                <label id="mr-start-label" class="dash-label" for="mr-start">Start date</label>
+                <input id="mr-start" class="mr-input" type="date" min="@Model.MinDate" data-testid="mr-start" />
+            </div>
+            <div class="mr-field">
+                <label id="mr-end-label" class="dash-label" for="mr-end">End date</label>
+                <input id="mr-end" class="mr-input" type="date" min="@Model.MinDate" data-testid="mr-end" />
+            </div>
+
+            <p id="mr-estimate" class="mr-estimate" data-testid="mr-estimate" aria-live="polite">Select dates to calculate the duration.</p>
+
+            <div class="mr-field mr-field--wide">
+                <label class="dash-label" for="mr-reason">Reason</label>
+                <textarea id="mr-reason" class="mr-input mr-textarea" rows="3" maxlength="1000" data-testid="mr-reason"></textarea>
+            </div>
+        </div>
+
+        <p class="mr-note">A saved request cannot be edited or deleted, not even while it is Pending. To fix a mistake, file a new request.</p>
+        <p id="mr-form-error" class="dash-field-error" role="alert" hidden></p>
+
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-mr-close>Cancel</button>
+            <button id="mr-submit" type="submit" class="dash-button" data-testid="mr-submit">Submit Request</button>
+        </footer>
+    </form>
+</dialog>
+
+<!-- ========== View popup (details + tracker) ========== -->
+<dialog id="mr-view-dialog" class="dash-dialog mr-dialog" data-testid="mr-view-dialog" aria-labelledby="mr-view-title">
+    <div class="dash-dialog-card">
+        <header class="dash-dialog-head">
+            <h2 id="mr-view-title" class="dash-dialog-title">Request details</h2>
+            <button type="button" class="dash-dialog-close" data-mr-close aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </button>
+        </header>
+
+        <dl class="dash-details">
+            <div><dt>Request ID</dt><dd id="mr-view-id" data-testid="mr-view-id"></dd></div>
+            <div><dt>Type</dt><dd id="mr-view-type"></dd></div>
+            <div><dt>Date &amp; Duration</dt><dd id="mr-view-date"></dd></div>
+            <div><dt>Status</dt><dd id="mr-view-status"></dd></div>
+            <div><dt>Submitted</dt><dd id="mr-view-submitted"></dd></div>
+            <div><dt id="mr-view-reviewer-term">Reviewer</dt><dd id="mr-view-reviewer"></dd></div>
+            <div class="dash-details-wide"><dt>Reason</dt><dd id="mr-view-reason"></dd></div>
+            <div id="mr-view-remarks-wrap" class="dash-details-wide" hidden>
+                <dt>Reviewer's remarks</dt><dd id="mr-view-remarks" data-testid="mr-view-remarks"></dd>
+            </div>
+        </dl>
+
+        <h3 class="mr-tracker-title">Request tracker</h3>
+        <ol id="mr-tracker" class="mr-tracker" data-testid="mr-tracker"></ol>
+
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-mr-close>Close</button>
+        </footer>
+    </div>
+</dialog>
+
+<div id="admin-toast" class="dash-toast" role="status" hidden></div>

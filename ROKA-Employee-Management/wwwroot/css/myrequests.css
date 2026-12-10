@@ -1,0 +1,567 @@
+﻿/* =========================================================
+   ROKA – Admin "My Requests"
+   Place at: wwwroot/css/myrequests.css
+
+   Linked only from Views/Admin/MyRequests.cshtml (section Styles), after dashboard.css,
+   portal.css and admin.css. It reuses their tokens and the same rem scale and only adds
+   what this page needs: the New Request button in the top bar, the three stat tiles,
+   the filter tabs + Sort button, the requests table, the status pills and the two popups.
+   (The same look as coverage.css and reviewqueue.css on purpose; the pages do not depend on each other.)
+
+   The active filter tab and the Sort button share ONE gradient (--mr-brand), so they always match.
+   ========================================================= */
+
+.mr-content {
+    --mr-brand: linear-gradient(110deg, #143a64 0%, #1a6a82 60%, #1f8f8f 100%);
+}
+
+/* ---------- Header ---------- */
+
+/* The subtitle of this page is written on two lines (a line break after "&"), as in the mockup. */
+.admin-subtitle {
+    white-space: pre-line;
+}
+
+/* A little closer to the header than on the other Admin pages: the subtitle takes two lines here. */
+.dash-content.admin-content.mr-content {
+    margin-top: 1.3rem;
+}
+
+/* A narrower search box than the other Admin pages, so the placeholder has to fit. */
+.admin-search {
+    width: 19.75rem;
+}
+
+    .admin-search .dash-search-input {
+        padding: 0 0.6rem 0 3.1rem;
+        font-size: 1.05rem;
+    }
+
+/* ---------- New Request button (in the top bar, next to the search box) ---------- */
+
+.mr-new-button {
+    justify-content: center;
+    gap: 0.75rem;
+    width: 11.2rem;
+    height: 3.25rem;
+    padding: 0 1rem;
+    font-size: 1.16rem;
+    font-weight: 500;
+    white-space: nowrap;
+    background: linear-gradient(100deg, #143a64 0%, #1a6a82 55%, #22a597 100%);
+    border-radius: 0.7rem;
+    box-shadow: 0 0.4rem 1rem rgba(15, 63, 110, 0.22);
+}
+
+    .mr-new-button svg {
+        width: 1.2rem;
+        height: 1.2rem;
+        flex: none;
+    }
+
+    .mr-new-button:focus-visible {
+        outline: 0.19rem solid rgba(31, 154, 146, 0.5);
+        outline-offset: 0.15rem;
+    }
+
+/* ---------- Stat tiles (three, as in the mockup) ---------- */
+
+/* Self-contained, so the page looks right whichever version of admin.css is installed. */
+.mr-content .mr-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.mr-content .dash-stat-icon svg {
+    width: 2.45rem;
+    height: 2.45rem;
+    flex: none;
+}
+
+.mr-content .dash-stat-icon--peach {
+    color: #e8913a;
+    background: #fde8cf;
+}
+
+.mr-content .dash-stat-icon--green {
+    color: #3f9a68;
+    background: #d9f1e2;
+}
+
+.mr-content .dash-stat-icon--blue {
+    color: #5a7cab;
+    background: #dbe5f4;
+}
+
+.mr-stats .dash-stat {
+    min-height: 8.8rem;
+}
+
+.mr-stats .dash-stat-value {
+    line-height: 1.2;
+    white-space: normal;
+}
+
+/* ---------- Requests panel ---------- */
+
+.mr-content .mr-directory {
+    padding-bottom: 1.15rem;
+}
+
+/* Title on the left; tabs and Sort on the right, on the same line. */
+.mr-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.8rem 1rem;
+}
+
+    .mr-head .dash-panel-title {
+        margin: 0;
+    }
+
+.mr-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+}
+
+/* One pill with four tabs. The active tab uses the same colour as the Sort button. */
+.mr-tabs {
+    flex-wrap: nowrap;
+    gap: 0.1rem;
+    padding: 0.18rem;
+    background: rgba(255, 255, 255, 0.5);
+    border: 0.1rem solid rgba(15, 63, 110, 0.3);
+    border-radius: 999px;
+}
+
+    .mr-tabs button {
+        padding: 0.38rem 0.73rem;
+        font-size: 0.95rem;
+        line-height: 1.2;
+        white-space: nowrap;
+        color: #1c2c44;
+    }
+
+        .mr-tabs button:hover:not(.is-active) {
+            background: rgba(15, 63, 110, 0.07);
+        }
+
+        .mr-tabs button.is-active {
+            color: #fff;
+            background: var(--mr-brand);
+            box-shadow: 0 0.2rem 0.45rem rgba(15, 63, 110, 0.2);
+        }
+
+        .mr-tabs button:focus-visible {
+            outline: 0.15rem solid var(--roka-teal);
+            outline-offset: 0.1rem;
+        }
+
+/* Filled, as in the mockup. */
+.mr-sort-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.2rem;
+    padding: 0 0.7rem;
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: #fff;
+    background: var(--mr-brand);
+    border: 0;
+    border-radius: 0.55rem;
+    box-shadow: 0 0.25rem 0.6rem rgba(15, 63, 110, 0.2);
+    cursor: pointer;
+    transition: filter 0.15s ease;
+}
+
+    .mr-sort-button svg {
+        width: 1.1rem;
+        height: 1.1rem;
+        flex: none;
+    }
+
+    .mr-sort-button:hover,
+    .mr-sort-button[aria-expanded="true"] {
+        filter: brightness(1.12);
+    }
+
+    .mr-sort-button:focus-visible {
+        outline: 0.15rem solid var(--roka-teal);
+        outline-offset: 0.15rem;
+    }
+
+/* ---------- Table ---------- */
+
+/* About four rows fit on a 1080p screen; more rows scroll inside the panel (the header stays) so the
+   page itself keeps the height of the window. */
+.mr-table-scroll {
+    margin-top: 1rem;
+    max-height: max(15rem, calc(100vh - 31.5rem));
+    overflow: auto;
+}
+
+.mr-table {
+    min-width: 58rem;
+    table-layout: fixed;
+    font-size: 1rem;
+    border-bottom: 0.12rem solid #ccd4de;
+}
+
+.mr-directory .admin-footnote {
+    margin-top: 1.1rem;
+    font-size: 0.85rem;
+}
+
+.mr-table th:nth-child(1) {
+    width: 12.5%;
+}
+
+.mr-table th:nth-child(2) {
+    width: 12%;
+}
+
+.mr-table th:nth-child(3) {
+    width: 28%;
+}
+
+.mr-table th:nth-child(4) {
+    width: 21%;
+}
+
+.mr-table th:nth-child(5) {
+    width: 13.5%;
+}
+
+.mr-table th:nth-child(6) {
+    width: 13%;
+}
+
+.mr-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: 2.1rem;
+    padding: 0 0.8rem;
+    font-size: 0.92rem;
+    font-weight: 500;
+    color: #1c2c44;
+    white-space: nowrap;
+    background: #f5f8fb;
+    border-bottom: 0.12rem solid #c9d2dc;
+}
+
+.mr-table tbody td {
+    height: 2.95rem;
+    padding: 0 0.8rem;
+    font-size: 1rem;
+    color: #14243a;
+    border-top: 0.12rem solid #ccd4de;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mr-table tbody tr:first-child td {
+    border-top: 0;
+}
+
+/* Keeps the focus ring of the View button from being cut off. */
+.mr-table tbody td:last-child {
+    overflow: visible;
+}
+
+.mr-table tbody tr:hover td {
+    background: rgba(255, 255, 255, 0.45);
+}
+
+/* Status pills: solid, as in the mockup. */
+.mr-status {
+    display: inline-block;
+    padding: 0.15rem 0.8rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    line-height: 1.3;
+    color: #fff;
+    border-radius: 999px;
+}
+
+.mr-status--pending {
+    background: #e8801a;
+}
+
+.mr-status--approved {
+    background: #2f9e5f;
+}
+
+.mr-status--rejected {
+    background: #d83a3a;
+}
+
+/* View */
+.mr-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.2rem 0.3rem;
+    font: inherit;
+    font-size: 1rem;
+    color: #1c2c44;
+    background: transparent;
+    border: 0;
+    border-radius: 0.3rem;
+    cursor: pointer;
+}
+
+    .mr-link svg {
+        width: 1.3rem;
+        height: 1.3rem;
+        flex: none;
+        color: #1a5f8a;
+    }
+
+    .mr-link:hover {
+        color: var(--roka-navy);
+    }
+
+        .mr-link:hover svg {
+            color: var(--roka-teal);
+        }
+
+    .mr-link:focus-visible {
+        outline: 0.15rem solid var(--roka-teal);
+        outline-offset: 0.15rem;
+    }
+
+/* ---------- New Request / View popups ---------- */
+
+.mr-dialog {
+    width: 42rem;
+}
+
+    .mr-dialog .dash-dialog-card {
+        max-height: calc(100vh - 3rem);
+        overflow-y: auto;
+    }
+
+.mr-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.2rem 1.25rem;
+    margin-top: 0.6rem;
+}
+
+.mr-field {
+    min-width: 0;
+}
+
+.mr-field--wide,
+.mr-estimate {
+    grid-column: 1 / -1;
+}
+
+.mr-field .dash-label {
+    margin: 0.75rem 0 0.35rem;
+}
+
+.mr-input {
+    display: block;
+    width: 100%;
+    height: 2.75rem;
+    padding: 0 0.9rem;
+    font: inherit;
+    font-size: 1rem;
+    color: var(--roka-text);
+    background: #fff;
+    border: 1px solid #aab6c6;
+    border-radius: 0.6rem;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+select.mr-input {
+    padding-right: 0.4rem;
+}
+
+.mr-textarea {
+    height: auto;
+    min-height: 5.6rem;
+    padding: 0.65rem 0.9rem;
+    line-height: 1.4;
+    resize: vertical;
+}
+
+.mr-input:focus {
+    border-color: var(--roka-teal);
+    box-shadow: 0 0 0 0.2rem rgba(31, 154, 146, 0.2);
+}
+
+.mr-input[aria-invalid="true"] {
+    border-color: var(--roka-danger);
+}
+
+/* The leave type only exists for leave requests. */
+.mr-field[hidden] {
+    display: none;
+}
+
+.mr-estimate {
+    margin: 0.5rem 0 0;
+    font-size: 0.95rem;
+    color: var(--roka-text-muted);
+}
+
+    .mr-estimate strong {
+        color: var(--roka-navy);
+    }
+
+.mr-note {
+    margin: 1rem 0 0;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    color: var(--roka-text-muted);
+}
+
+#mr-form-error {
+    margin-top: 1rem;
+}
+
+/* Tracker (Submitted > Review > Decision) */
+.mr-tracker-title {
+    margin: 1.5rem 0 0;
+    padding-top: 1.25rem;
+    font-size: 1.05rem;
+    font-weight: 500;
+    color: var(--roka-navy);
+    border-top: 1px solid #d5dbe2;
+}
+
+.mr-tracker {
+    list-style: none;
+    margin: 1.25rem 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.mr-tracker-step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 0.25rem;
+    text-align: center;
+}
+
+    .mr-tracker-step::before {
+        content: "";
+        position: absolute;
+        top: calc(1.125rem - 0.09rem);
+        right: 50%;
+        width: 100%;
+        height: 0.18rem;
+        background: #d5dbe2;
+    }
+
+    .mr-tracker-step:first-child::before {
+        display: none;
+    }
+
+.mr-tracker-step--done::before,
+.mr-tracker-step--current::before {
+    background: var(--roka-teal);
+}
+
+.mr-tracker-step--rejected::before {
+    background: #d85b5b;
+}
+
+.mr-tracker-dot {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    color: #fff;
+    background: #fff;
+    border: 0.18rem solid #c3ccd8;
+    border-radius: 50%;
+}
+
+    .mr-tracker-dot svg {
+        width: 1.1rem;
+        height: 1.1rem;
+    }
+
+.mr-tracker-step--done .mr-tracker-dot {
+    background: var(--roka-teal);
+    border-color: var(--roka-teal);
+}
+
+.mr-tracker-step--rejected .mr-tracker-dot {
+    background: #d85b5b;
+    border-color: #d85b5b;
+}
+
+.mr-tracker-step--current .mr-tracker-dot {
+    border-color: var(--roka-amber);
+}
+
+.mr-tracker-label {
+    margin-top: 0.5rem;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--roka-text);
+}
+
+.mr-tracker-meta {
+    margin-top: 0.15rem;
+    font-size: 0.85rem;
+    color: var(--roka-text-muted);
+}
+
+    .mr-tracker-meta:empty {
+        display: none;
+    }
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1100px) {
+    .admin-search {
+        width: 15rem;
+    }
+
+    .mr-content .mr-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 860px) {
+    .mr-new-button {
+        width: auto;
+        padding: 0 1.2rem;
+    }
+
+    .admin-search {
+        width: 100%;
+    }
+
+    .dash-topbar-tools {
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 700px) {
+    .mr-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .mr-content .mr-stats {
+        grid-template-columns: 1fr;
+    }
+}
