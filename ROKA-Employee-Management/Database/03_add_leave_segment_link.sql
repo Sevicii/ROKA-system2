@@ -1,8 +1,4 @@
--- =============================================================================
--- Upgrade for an EXISTING roka_ems database (keeps your data).
--- Adds the link between the segments of a leave request split at 31 December.
--- Not needed if you (re)create the database with 01_create_schema.sql.
--- =============================================================================
+
 USE roka_ems;
 
 ALTER TABLE leave_requests
