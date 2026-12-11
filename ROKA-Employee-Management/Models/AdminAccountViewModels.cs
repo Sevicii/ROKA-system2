@@ -175,7 +175,10 @@ public class AccountInput
     /// <summary>yyyy-MM-dd</summary>
     public string? HireDate { get; set; }
 
-    /// <summary>Temporary password, only used when creating an account.</summary>
+    /// <summary>
+    /// Creating: the temporary password (required).
+    /// Editing: a NEW password for the login (optional; empty or missing = keep the current one).
+    /// </summary>
     public string? Password { get; set; }
 }
 

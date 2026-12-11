@@ -326,6 +326,10 @@ namespace ROKA_Employee_Management.Services
         private static List<AuditChange> ChangesOf(AuditEventRow e, Dictionary<string, string?> oldValues,
                                                    Dictionary<string, string?> newValues, Lookups lookups)
         {
+            // The log never holds a password, so there is nothing to compare: only the fact is shown.
+            if (e.EventType == AuditEvents.PasswordReset || e.EventType == AuditEvents.PasswordChanged)
+                return new List<AuditChange> { new AuditChange("Password", "Not recorded", "Changed") };
+
             ChangeFields.TryGetValue(e.EventType, out var only);
 
             var keys = new List<string>(newValues.Keys);
@@ -445,6 +449,12 @@ namespace ROKA_Employee_Management.Services
 
                 case AuditEvents.RoleChanged:
                     return $"Changed role of {name} from {RoleLabel(Val(oldValues, "accessRole"))} to {RoleLabel(Val(newValues, "accessRole"))}";
+
+                case AuditEvents.PasswordReset:
+                    return $"Set a new password for {name}";
+
+                case AuditEvents.PasswordChanged:
+                    return $"{name} changed their own password";
 
                 case AuditEvents.AccountActivated:
                     return $"Activated account of {name}";

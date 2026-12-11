@@ -29,6 +29,8 @@ namespace ROKA_Employee_Management.Data
         public const string AccountActivated = "account.activated";
         public const string AccountDeactivated = "account.deactivated";
         public const string RoleChanged = "role.changed";
+        public const string PasswordReset = "account.password_reset";     // an HR Admin / Super Admin set a new password for someone (the password itself is never logged)
+        public const string PasswordChanged = "account.password_changed"; // a person changed their OWN password (never logged either)
 
         public const string LeaveTypeCreated = "leave_type.created";
         public const string LeaveTypeUpdated = "leave_type.updated";
