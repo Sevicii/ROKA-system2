@@ -287,8 +287,12 @@ namespace ROKA_Employee_Management.Data
             }
         }
 
-        /// <summary>Saves the profile. The login email follows the employee email (one value, two tables).</summary>
-        public async Task<AccountWrite> UpdateAccountAsync(int employeeId, AccountValues values, int actorId)
+        /// <summary>
+        /// Saves the profile. The login email follows the employee email (one value, two tables).
+        /// <paramref name="newPasswordHash"/> is the BCrypt hash of a new password, or null to keep the current one.
+        /// The audit log only learns THAT the password was changed, never the password or its hash.
+        /// </summary>
+        public async Task<AccountWrite> UpdateAccountAsync(int employeeId, AccountValues values, int actorId, string? newPasswordHash = null)
         {
             using var connection = new MySqlConnection(_connectionString);
             await connection.OpenAsync();
@@ -330,9 +334,12 @@ namespace ROKA_Employee_Management.Data
                         values.HireDate
                     }, transaction);
 
-                await connection.ExecuteAsync(
-                    "UPDATE user_accounts SET login_email = @Email WHERE employee_id = @EmployeeId",
-                    new { EmployeeId = employeeId, values.Email }, transaction);
+                await connection.ExecuteAsync(@"
+                    UPDATE user_accounts
+                       SET login_email = @Email,
+                           password_hash = COALESCE(@PasswordHash, password_hash)
+                     WHERE employee_id = @EmployeeId",
+                    new { EmployeeId = employeeId, values.Email, PasswordHash = newPasswordHash }, transaction);
 
                 // Audit: one entry, and none at all when nothing really changed. A role change is its own event type.
                 var after = await AuditWriter.EmployeeSnapshotAsync(connection, transaction, employeeId);
@@ -341,6 +348,12 @@ namespace ROKA_Employee_Management.Data
                         actorId,
                         oldRole != values.AccessRole ? AuditEvents.RoleChanged : AuditEvents.AccountUpdated,
                         "employee", employeeId.ToString(CultureInfo.InvariantCulture), before, after, null));
+
+                // A password change is its own entry. The snapshot has no credentials, so it only names the person.
+                if (newPasswordHash != null)
+                    await AuditWriter.AddAsync(connection, transaction, new AuditEntry(
+                        actorId, AuditEvents.PasswordReset, "employee",
+                        employeeId.ToString(CultureInfo.InvariantCulture), null, after, null));
 
                 await transaction.CommitAsync();
                 return AccountWrite.Saved;

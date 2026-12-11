@@ -29,6 +29,7 @@
     <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/changepassword.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body id="dash-body" data-pending-count="@pendingCount">
@@ -182,6 +183,10 @@
                                 <p id="dash-profile-email" class="dash-profile-email" data-testid="dash-profile-email">@adminEmail</p>
                                 <p id="dash-profile-role" class="dash-profile-email" data-testid="dash-profile-role">@ROKA_Employee_Management.Services.Roles.Label(User.FindFirst(ClaimTypes.Role)?.Value)</p>
                             </div>
+                            <button id="dash-change-password-button" class="dash-menu-action" data-testid="dash-change-password-button"
+                                    type="button" role="menuitem" data-change-password-open>
+                                Change password
+                            </button>
                             <form id="dash-logout-form" class="dash-logout-form" method="post"
                                   asp-controller="Account" asp-action="Logout">
                                 <button id="dash-logout-button" class="dash-logout" data-testid="dash-logout-button"
@@ -199,9 +204,11 @@
     </div>
 
     <partial name="_AccessDeniedToast" />
+    <partial name="_ChangePasswordDialog" />
 
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/Dashboard.js" asp-append-version="true"></script>
+    <script src="~/js/changepassword.js" asp-append-version="true"></script>
     <script src="~/js/admin.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

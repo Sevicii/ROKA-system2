@@ -18,7 +18,12 @@ namespace ROKA_Employee_Management.Services
     ///                      and nobody may change their own account (role, status) on this page.
     ///                    The page hides the HR Admin choices from HR Admins (AdminAccountsViewModel.CanManageHrAdmins).
     /// R16 Valid fields   Names, job title, email, role (Employee / Manager / HR Admin), wage, employment type,
-    ///                    hire date and (when creating) the temporary password follow the limits below.
+    ///                    hire date and the password (the temporary one when creating, or an optional new one
+    ///                    when editing) follow the limits below. A new password is only ever stored as a BCrypt
+    ///                    hash, is never written to the audit log (only the fact that it was changed) and needs
+    ///                    the person to have a login account. Setting it needs the same permission as any other
+    ///                    change of that account (R15), so nobody sets their own password here: that is
+    ///                    "Change password" in the profile menu (PasswordService, R45-R50).
     /// R17 Reporting line A Manager or HR Admin reports to nobody. An Employee may report to one Active Manager
     ///                    of the SAME department, or to nobody (then the department's fallback manager
     ///                    reviews, see R5 in RequestService).
@@ -91,14 +96,8 @@ namespace ROKA_Employee_Management.Services
                 return CannotAssign(values.AccessRole);
 
             var password = input.Password ?? string.Empty;
-            if (password.Length < AccountRules.MinPasswordLength
-                || password.Length > AccountRules.MaxPasswordLength
-                || !password.Any(char.IsLetter)
-                || !password.Any(char.IsDigit))
-            {
-                return RequestResult.Invalid(
-                    $"The temporary password needs {AccountRules.MinPasswordLength}-{AccountRules.MaxPasswordLength} characters with at least one letter and one number.");
-            }
+            var weak = CheckPassword(password, "The temporary password");          // R16
+            if (weak != null) return weak;
 
             var department = await _accounts.GetActiveDepartmentAsync(values.DepartmentId);
             if (department == null) return RequestResult.Invalid("Choose an active department.");
@@ -138,6 +137,17 @@ namespace ROKA_Employee_Management.Services
             if (!CanAssignRole(actorRole, values.AccessRole))                      // R15
                 return CannotAssign(values.AccessRole);
 
+            // An empty password box means "keep the current password". Anything else is a new password.
+            var newPassword = string.IsNullOrEmpty(input.Password) ? null : input.Password;
+            if (newPassword != null)
+            {
+                var weak = CheckPassword(newPassword, "The new password");         // R16
+                if (weak != null) return weak;
+
+                if (target.AccountStatus == null)
+                    return RequestResult.Invalid($"{target.FullName} has no login account, so there is no password to change.");
+            }
+
             if (values.DepartmentId != target.DepartmentId)
             {
                 var department = await _accounts.GetActiveDepartmentAsync(values.DepartmentId);
@@ -158,11 +168,16 @@ namespace ROKA_Employee_Management.Services
             if (await _accounts.EmailInUseAsync(values.Email, target.EmployeeId))  // R18
                 return RequestResult.Conflict("That email address is already used by another account.");
 
-            var outcome = await _accounts.UpdateAccountAsync(target.EmployeeId, values, adminId);
+            // Hash only now, after every other rule passed (BCrypt is slow on purpose).
+            var newHash = newPassword == null ? null : BCrypt.Net.BCrypt.HashPassword(newPassword, PasswordWorkFactor);
+
+            var outcome = await _accounts.UpdateAccountAsync(target.EmployeeId, values, adminId, newHash);
             if (outcome == AccountWrite.Duplicate)
                 return RequestResult.Conflict("That email address is already used by another account.");
 
-            return RequestResult.Success($"{values.FirstName} {values.LastName} updated.");
+            return RequestResult.Success(newHash == null
+                ? $"{values.FirstName} {values.LastName} updated."
+                : $"{values.FirstName} {values.LastName} updated and the password was changed. Give them the new password yourself.");
         }
 
         // =====================================================================
@@ -210,6 +225,20 @@ namespace ROKA_Employee_Management.Services
             if (admin.EmploymentStatus != "Active" || admin.AccountStatus != "Active")
                 return (RequestResult.Forbidden("Your account is inactive."), string.Empty);
             return (null, admin.AccessRole);
+        }
+
+        /// <summary>R16: 8-64 characters with at least one letter and one number (same rule for a temporary and a new password).</summary>
+        private static RequestResult? CheckPassword(string password, string label)
+        {
+            if (password.Length < AccountRules.MinPasswordLength
+                || password.Length > AccountRules.MaxPasswordLength
+                || !password.Any(char.IsLetter)
+                || !password.Any(char.IsDigit))
+            {
+                return RequestResult.Invalid(
+                    $"{label} needs {AccountRules.MinPasswordLength}-{AccountRules.MaxPasswordLength} characters with at least one letter and one number.");
+            }
+            return null;
         }
 
         /// <summary>R15: the roles this administrator may give to an account.</summary>

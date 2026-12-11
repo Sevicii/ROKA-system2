@@ -223,6 +223,8 @@
         password: byId('acct-password')
     };
     const passwordField = byId('acct-password-field');
+    const passwordLabel = byId('acct-password-label');
+    const passwordHint = byId('acct-password-hint');
     const passwordShow = byId('acct-password-show');
     const passwordGenerate = byId('acct-password-generate');
     const empnoField = byId('acct-empno-field');
@@ -337,6 +339,20 @@
     });
 
     // ---- Open ----
+    // The same box is the temporary password when creating and an OPTIONAL new password when editing.
+    function setPasswordTexts(forMode) {
+        if (forMode === 'create') {
+            passwordLabel.textContent = 'Temporary password';
+            passwordHint.textContent =
+                'At least 8 characters with a letter and a number. Give it to the person yourself; they use it to log in.';
+        } else {
+            passwordLabel.textContent = 'New password (optional)';
+            passwordHint.textContent =
+                'Leave empty to keep the current password. To reset it, enter at least 8 characters with a letter and a number, ' +
+                'then tell the person yourself. The old password stops working.';
+        }
+    }
+
     function openCreate() {
         mode = 'create';
         editingId = null;
@@ -357,6 +373,7 @@
         f.password.value = '';
         setPasswordVisible(false);
 
+        setPasswordTexts('create');
         passwordField.hidden = false;
         empnoField.hidden = true;
         fillManagers('');
@@ -372,7 +389,7 @@
         editingId = Number(d.id);
         byId('acct-form-title').textContent = 'Edit account';
         byId('acct-form-intro').textContent =
-            `${d.name} · ${d.employeeNo}. The email is also their login. Their password and the Super Admin role can't be changed here.`;
+            `${d.name} · ${d.employeeNo}. The email is also their login. Super Admin accounts can't be changed here.`;
         saveButton.textContent = 'Save changes';
 
         f.first.value = d.first;
@@ -385,8 +402,10 @@
         f.type.value = d.type;
         f.hire.value = d.hire;
         f.password.value = '';
+        setPasswordVisible(false);
 
-        passwordField.hidden = true;
+        setPasswordTexts('edit');
+        passwordField.hidden = false;
         byId('acct-empno').textContent = d.employeeNo;
         empnoField.hidden = false;
         fillManagers(d.managerId || '', d.managerName);
@@ -420,10 +439,12 @@
             return ['Enter a valid hire date (not more than a year ahead).', f.hire];
         }
 
-        if (mode === 'create') {
-            const password = f.password.value;
+        // Creating: the temporary password is required. Editing: empty = keep the current one, otherwise the same rule.
+        const password = f.password.value;
+        if (mode === 'create' || password.length > 0) {
             if (password.length < 8 || password.length > 64 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
-                return ['The temporary password needs 8-64 characters with at least one letter and one number.', f.password];
+                const label = mode === 'create' ? 'The temporary password' : 'The new password';
+                return [`${label} needs 8-64 characters with at least one letter and one number.`, f.password];
             }
         }
         return null;
@@ -458,6 +479,7 @@
         } else {
             url = directory.dataset.updateUrl;
             body.employeeId = String(editingId);
+            if (f.password.value) body.password = f.password.value;   // only when a new password was typed
         }
 
         const result = await post(url, body);

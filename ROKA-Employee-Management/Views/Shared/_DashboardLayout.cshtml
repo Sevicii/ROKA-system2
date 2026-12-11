@@ -24,6 +24,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/changepassword.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body id="dash-body">
@@ -123,6 +124,10 @@
                                 <p id="dash-profile-name" class="dash-profile-name" data-testid="dash-profile-name">@employeeName</p>
                                 <p id="dash-profile-email" class="dash-profile-email" data-testid="dash-profile-email">@employeeEmail</p>
                             </div>
+                            <button id="dash-change-password-button" class="dash-menu-action" data-testid="dash-change-password-button"
+                                    type="button" role="menuitem" data-change-password-open>
+                                Change password
+                            </button>
                             <form id="dash-logout-form" class="dash-logout-form" method="post"
                                   asp-controller="Account" asp-action="Logout">
                                 <button id="dash-logout-button" class="dash-logout" data-testid="dash-logout-button"
@@ -140,9 +145,11 @@
     </div>
 
     <partial name="_AccessDeniedToast" />
+    <partial name="_ChangePasswordDialog" />
 
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/Dashboard.js" asp-append-version="true"></script>
+    <script src="~/js/changepassword.js" asp-append-version="true"></script>
     <script src="~/js/portal.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
