@@ -18,6 +18,10 @@
             <div id="dash-view-remarks-wrap" class="dash-details-wide" hidden>
                 <dt>Reviewer's remarks</dt><dd id="dash-view-remarks" data-testid="dash-view-remarks"></dd>
             </div>
+            @* Filled by site.js from the row's data-attachment-url (leave requests with a file only). *@
+            <div class="dash-details-wide" data-attachment-slot hidden>
+                <dt>Attachment</dt><dd><a href="#" data-attachment-link data-testid="dash-view-attachment">Download attachment</a></dd>
+            </div>
         </dl>
 
         <h3 class="dash-tracker-title">Request tracker</h3>

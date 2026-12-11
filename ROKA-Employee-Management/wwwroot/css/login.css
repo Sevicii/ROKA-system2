@@ -278,27 +278,6 @@ body {
         outline-offset: 0.1875rem;
     }
 
-.login-link {
-    color: var(--roka-navy);
-    text-decoration: underline;
-    text-underline-offset: 0.15em;
-}
-
-.login-link--strong {
-    font-size: 1.0625rem;
-    font-weight: 500;
-}
-
-.login-link:hover {
-    color: var(--roka-teal);
-}
-
-.login-link:focus-visible {
-    outline: 0.125rem solid var(--roka-teal);
-    outline-offset: 0.125rem;
-    border-radius: 0.125rem;
-}
-
 /* ---------- Submit ---------- */
 
 .login-submit {

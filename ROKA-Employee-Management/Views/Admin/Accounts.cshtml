@@ -3,7 +3,12 @@
 @{
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
     ViewData["Title"] = "Accounts & Profiles";
-    ViewData["Subtitle"] = "HR Admin · Employee & Manager Account Management (HR Admin & Super Admin accounts excluded)";
+    // R15: only a Super Admin sees (and may use) the HR Admin role, the HR Admins tab and HR Admin rows.
+    // These elements are left out of the HTML for HR Admins; the server checks the same rule on every save.
+    var canManageHrAdmins = Model.CanManageHrAdmins;
+    ViewData["Subtitle"] = canManageHrAdmins
+        ? "Super Admin · Employee, Manager & HR Admin Account Management (Super Admin accounts excluded)"
+        : "HR Admin · Employee & Manager Account Management (HR Admin & Super Admin accounts excluded)";
     ViewData["ActiveNav"] = "accounts";
     ViewData["SearchPlaceholder"] = "Search accounts, emails, roles...";
     ViewData["HasNotifications"] = Model.HasNotifications;
@@ -46,7 +51,7 @@
             <div>
                 <p class="dash-stat-label">Total Staff Accounts</p>
                 <p id="acct-stat-total-value" class="dash-stat-value" data-testid="acct-stat-total-value">@Model.ActiveStaff Active</p>
-                <p class="dash-stat-note">@Model.ActiveManagers @(Model.ActiveManagers == 1 ? "Manager" : "Managers"), @Model.ActiveEmployees @(Model.ActiveEmployees == 1 ? "Employee" : "Employees")</p>
+                <p class="dash-stat-note">@Model.ActiveManagers @(Model.ActiveManagers == 1 ? "Manager" : "Managers"), @Model.ActiveEmployees @(Model.ActiveEmployees == 1 ? "Employee" : "Employees")@(canManageHrAdmins ? $", {Model.ActiveHrAdmins} HR {(Model.ActiveHrAdmins == 1 ? "Admin" : "Admins")}" : "")</p>
             </div>
         </article>
 
@@ -123,6 +128,10 @@
                     <button type="button" class="is-active" data-acct-role="all" aria-pressed="true" data-testid="acct-role-all">All Staff</button>
                     <button type="button" data-acct-role="Manager" aria-pressed="false" data-testid="acct-role-manager">Managers</button>
                     <button type="button" data-acct-role="Employee" aria-pressed="false" data-testid="acct-role-employee">Employees</button>
+                    @if (canManageHrAdmins)
+                    {
+                        <button type="button" data-acct-role="Admin" aria-pressed="false" data-testid="acct-role-hradmin">HR Admins</button>
+                    }
                 </div>
 
                 <div class="portal-tabs acct-tabs" role="group" aria-label="Filter by status">
@@ -174,7 +183,7 @@
                             data-fallback="@r.FallbackForNames" data-type="@r.EmploymentType" data-hire="@r.HireDateIso" data-hire-label="@r.HireDateLabel"
                             data-wage-label="@r.WageLabel" data-dept-manager="@r.DepartmentAndManager" data-created="@r.CreatedLabel">
                             <td><span class="employee-cell"><img src="~/images/icons/default_profile.png" alt="" />@r.FullName</span></td>
-                            <td>@r.AccessRole</td>
+                            <td>@r.RoleLabel</td>
                             <td>@r.DepartmentAndManager</td>
                             <td class="acct-wage">@r.WageLabel</td>
                             <td><span class="@(r.IsActive ? "acct-status acct-status--active" : "acct-status acct-status--inactive")">@r.StatusLabel</span></td>
@@ -207,7 +216,14 @@
             </table>
         </div>
 
-        <p class="admin-footnote">* HR Admin can create and maintain Employee and Manager accounts only. HR Admin and Super Admin roles, login credentials, and statuses are protected.</p>
+        @if (canManageHrAdmins)
+        {
+            <p class="admin-footnote">* Super Admin can create and maintain Employee, Manager and HR Admin accounts. Super Admin accounts are protected, and nobody can change their own account here.</p>
+        }
+        else
+        {
+            <p class="admin-footnote">* HR Admin can create and maintain Employee and Manager accounts only. HR Admin and Super Admin roles, login credentials, and statuses are protected.</p>
+        }
     </section>
 </main>
 
@@ -246,6 +262,10 @@
                 <select id="acct-role" class="acct-input" data-testid="acct-role">
                     <option value="Employee">Employee</option>
                     <option value="Manager">Manager</option>
+                    @if (canManageHrAdmins)
+                    {
+                        <option value="Admin" data-testid="acct-role-option-hradmin">HR Admin</option>
+                    }
                 </select>
             </div>
 

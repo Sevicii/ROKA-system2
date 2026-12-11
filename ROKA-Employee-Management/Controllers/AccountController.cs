@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using ROKA_Employee_Management.Data;
 using ROKA_Employee_Management.Models;
+using ROKA_Employee_Management.Services;
 
 namespace ROKA_Employee_Management.Controllers
 {
@@ -21,7 +22,7 @@ namespace ROKA_Employee_Management.Controllers
         public IActionResult Login()
         {
             // Already logged in? Skip the form and go to the right dashboard.
-            if (User.IsInRole("Employee") || User.IsInRole("Manager") || User.IsInRole("Admin"))
+            if (Roles.IsKnown(User.FindFirstValue(ClaimTypes.Role)))
                 return RedirectToDashboard();
 
             return View(new LoginViewModel());
@@ -48,8 +49,8 @@ namespace ROKA_Employee_Management.Controllers
             if (user.EmploymentStatus != "Active" || user.AccountStatus != "Active")
                 return LoginFailed(model, "Your account is inactive. Contact your HR administrator.");
 
-            // 4. Only Employees and Managers have a dashboard so far.
-            if (user.AccessRole != "Employee" && user.AccessRole != "Manager" && user.AccessRole != "Admin")
+            // 4. Employee, Manager, HR Admin ("Admin") and Super Admin each have a dashboard.
+            if (!Roles.IsKnown(user.AccessRole))
                 return LoginFailed(model, "There is no dashboard for your role yet.");
 
             // 5. Log in: save who they are in the login cookie. Pages read these
@@ -83,19 +84,40 @@ namespace ROKA_Employee_Management.Controllers
             return RedirectToAction("Login", "Account");
         }
 
-        // GET: /Account/AccessDenied
+        // GET: /Account/AccessDenied?ReturnUrl=/Admin/Accounts
         // Used when someone opens a page for another role (e.g. an Employee opens /Manager).
+        // Sends them back to their own dashboard; the layout shows the message as a toast.
         [HttpGet]
-        public IActionResult AccessDenied()
+        public IActionResult AccessDenied(string? returnUrl)
         {
+            TempData[AccessDeniedKey] = AccessDeniedMessage(returnUrl);
             return RedirectToDashboard();
         }
 
-        // GET: /Account/ForgotPassword  (placeholder so the link doesn't 404)
-        [HttpGet]
-        public IActionResult ForgotPassword()
+        /// <summary>TempData key read by _DashboardLayout and _AdminLayout.</summary>
+        public const string AccessDeniedKey = "AccessDenied";
+
+        /// <summary>Explains who the page is for, based on the part of the app they tried to open.</summary>
+        private static string AccessDeniedMessage(string? returnUrl)
         {
-            return Content("Forgot password page coming soon.");
+            var path = (returnUrl ?? string.Empty).Split('?')[0].Trim('/').ToLowerInvariant();
+            var area = path.Split('/')[0];
+
+            var forWhom = area switch
+            {
+                "admin" => "HR Admin and Super Admin accounts",
+                "manager" => "Manager accounts",
+                "requests" => "Employee and Manager accounts",
+                "dashboard" => "Employee accounts",
+                _ => null
+            };
+
+            if (area == "attachments")
+                return "That attachment belongs to a request you are not involved in, so you've been returned to your dashboard.";
+
+            return forWhom == null
+                ? "You don't have access to that page, so you've been returned to your dashboard."
+                : $"That page is only for {forWhom}, so you've been returned to your dashboard.";
         }
 
         // ------------------------------------------------------------------
@@ -122,16 +144,16 @@ namespace ROKA_Employee_Management.Controllers
             }
         }
 
-        /// <summary>Managers go to /Manager, Employees to /Dashboard. Anyone else back to Login.</summary>
+        /// <summary>Managers go to /Manager, Employees to /Dashboard, HR Admins and Super Admins to /Admin. Anyone else back to Login.</summary>
         private IActionResult RedirectToDashboard(string? role = null)
         {
             role ??= User.FindFirstValue(ClaimTypes.Role);
 
             return role switch
             {
-                "Manager" => RedirectToAction("Index", "Manager"),
-                "Employee" => RedirectToAction("Index", "Dashboard"),
-                "Admin" => RedirectToAction("Index", "Admin"),
+                Roles.Manager => RedirectToAction("Index", "Manager"),
+                Roles.Employee => RedirectToAction("Index", "Dashboard"),
+                Roles.HrAdmin or Roles.SuperAdmin => RedirectToAction("Index", "Admin"),
                 _ => RedirectToAction("Login", "Account")
             };
         }

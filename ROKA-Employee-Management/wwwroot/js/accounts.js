@@ -117,7 +117,8 @@
     const original = (a, b) => Number(a.dataset.order) - Number(b.dataset.order);
     const byName = (a, b) => a.dataset.name.localeCompare(b.dataset.name);
     const comparers = {
-        role: (a, b) => (b.dataset.role === 'Manager') - (a.dataset.role === 'Manager') || original(a, b),
+        role: (a, b) => (b.dataset.role === 'Admin') - (a.dataset.role === 'Admin')
+            || (b.dataset.role === 'Manager') - (a.dataset.role === 'Manager') || original(a, b),
         name: byName,
         nameDesc: (a, b) => byName(b, a),
         department: (a, b) => a.dataset.department.localeCompare(b.dataset.department) || byName(a, b),
@@ -245,13 +246,14 @@
     }));
 
     function fillManagers(preferred, staleName) {
-        const isManager = f.role.value === 'Manager';
+        // Managers and HR Admins report to nobody (AdminAccountService R17).
+        const isManager = f.role.value === 'Manager' || f.role.value === 'Admin';
         const dept = f.department.value;
         const keep = preferred ?? f.manager.value;
 
         f.manager.innerHTML = '';
         f.manager.add(new Option(
-            isManager ? 'None (Managers have no manager)'
+            isManager ? `None (${f.role.value === 'Admin' ? 'HR Admins' : 'Managers'} have no manager)`
                 : dept ? 'No manager (department fallback)'
                     : 'Choose a department first',
             ''));
@@ -370,7 +372,7 @@
         editingId = Number(d.id);
         byId('acct-form-title').textContent = 'Edit account';
         byId('acct-form-intro').textContent =
-            `${d.name} · ${d.employeeNo}. The email is also their login. Their password and the HR Admin / Super Admin roles can't be changed here.`;
+            `${d.name} · ${d.employeeNo}. The email is also their login. Their password and the Super Admin role can't be changed here.`;
         saveButton.textContent = 'Save changes';
 
         f.first.value = d.first;
@@ -444,7 +446,7 @@
             jobTitle: f.title.value.trim(),
             role: f.role.value,
             departmentId: f.department.value,
-            managerId: f.role.value === 'Manager' ? '' : f.manager.value,
+            managerId: f.role.value === 'Manager' || f.role.value === 'Admin' ? '' : f.manager.value,
             wagePerDay: Number(f.wage.value).toFixed(2),
             employmentType: f.type.value,
             hireDate: f.hire.value

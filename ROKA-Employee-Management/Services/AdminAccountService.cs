@@ -11,11 +11,15 @@ namespace ROKA_Employee_Management.Services
     /// these methods call the repository only after the rules pass.
     ///
     /// R14 Active Admin   Only an Admin whose employee record AND login account are Active.
-    /// R15 Scope          Only Employee and Manager accounts can be created or changed here.
-    ///                    HR Admin and Super Admin accounts (roles, logins, statuses) are protected.
-    /// R16 Valid fields   Names, job title, email, role (Employee / Manager), wage, employment type,
+    /// R15 Scope          Permission matrix (workflow section 12), checked on every save:
+    ///                      HR Admin    may create / change / (de)activate Employee and Manager accounts.
+    ///                      Super Admin may also create and maintain HR Admin accounts.
+    ///                      Nobody may assign the Super Admin role or change a Super Admin account here,
+    ///                      and nobody may change their own account (role, status) on this page.
+    ///                    The page hides the HR Admin choices from HR Admins (AdminAccountsViewModel.CanManageHrAdmins).
+    /// R16 Valid fields   Names, job title, email, role (Employee / Manager / HR Admin), wage, employment type,
     ///                    hire date and (when creating) the temporary password follow the limits below.
-    /// R17 Reporting line A Manager reports to nobody. An Employee may report to one Active Manager
+    /// R17 Reporting line A Manager or HR Admin reports to nobody. An Employee may report to one Active Manager
     ///                    of the SAME department, or to nobody (then the department's fallback manager
     ///                    reviews, see R5 in RequestService).
     /// R18 Unique email   One email = one person (employees.email and user_accounts.login_email).
@@ -47,18 +51,23 @@ namespace ROKA_Employee_Management.Services
         // Page data (read only)
         // =====================================================================
 
-        public async Task<AdminAccountsViewModel> BuildPageAsync()
+        public async Task<AdminAccountsViewModel> BuildPageAsync(int adminId)
         {
-            var stats = await _accounts.GetStatsAsync();
-            var rows = await _accounts.GetDirectoryAsync();
+            var actor = await _requests.GetRequesterAsync(adminId);
+            var canManageHrAdmins = Roles.IsSuperAdmin(actor?.AccessRole);   // R15: HR Admin rows and choices for Super Admins only
+
+            var stats = await _accounts.GetStatsAsync(canManageHrAdmins);
+            var rows = await _accounts.GetDirectoryAsync(canManageHrAdmins);
             var departments = await _accounts.GetDepartmentsAsync();
             var managers = await _accounts.GetManagersAsync();
-            var dashboard = await _admin.GetStatsAsync();   // only for the notification bell
+            var dashboard = await _admin.GetStatsAsync(adminId);   // only for the notification bell
 
             return new AdminAccountsViewModel
             {
                 ActiveManagers = (int)stats.ActiveManagers,
                 ActiveEmployees = (int)stats.ActiveEmployees,
+                ActiveHrAdmins = (int)stats.ActiveHrAdmins,
+                CanManageHrAdmins = canManageHrAdmins,
                 InactiveAccounts = (int)stats.InactiveAccounts,
                 PendingAdminReview = (int)dashboard.PendingAdminReview,
                 Rows = rows,
@@ -73,11 +82,13 @@ namespace ROKA_Employee_Management.Services
 
         public async Task<RequestResult> CreateAsync(int adminId, AccountInput input)
         {
-            var denied = await CheckAdminAsync(adminId);                           // R14
+            var (denied, actorRole) = await CheckAdminAsync(adminId);             // R14
             if (denied != null) return denied;
 
             var (values, error) = ValidateFields(input);                           // R16
             if (error != null || values == null) return error ?? RequestResult.Invalid("Check the form and try again.");
+            if (!CanAssignRole(actorRole, values.AccessRole))                      // R15
+                return CannotAssign(values.AccessRole);
 
             var password = input.Password ?? string.Empty;
             if (password.Length < AccountRules.MinPasswordLength
@@ -113,16 +124,19 @@ namespace ROKA_Employee_Management.Services
 
         public async Task<RequestResult> UpdateAsync(int adminId, AccountInput input)
         {
-            var denied = await CheckAdminAsync(adminId);                           // R14
+            var (denied, actorRole) = await CheckAdminAsync(adminId);             // R14
             if (denied != null) return denied;
 
             if (input.EmployeeId == null) return RequestResult.NotFound();
             var target = await _accounts.GetAccountAsync(input.EmployeeId.Value);
             if (target == null) return RequestResult.NotFound();
-            if (target.IsProtectedRole) return Protected();                        // R15
+            var protectedError = CheckTarget(actorRole, adminId, target);          // R15
+            if (protectedError != null) return protectedError;
 
             var (values, error) = ValidateFields(input);                           // R16
             if (error != null || values == null) return error ?? RequestResult.Invalid("Check the form and try again.");
+            if (!CanAssignRole(actorRole, values.AccessRole))                      // R15
+                return CannotAssign(values.AccessRole);
 
             if (values.DepartmentId != target.DepartmentId)
             {
@@ -157,12 +171,13 @@ namespace ROKA_Employee_Management.Services
 
         public async Task<RequestResult> SetActiveAsync(int adminId, int employeeId, bool active)
         {
-            var denied = await CheckAdminAsync(adminId);                           // R14
+            var (denied, actorRole) = await CheckAdminAsync(adminId);             // R14
             if (denied != null) return denied;
 
             var target = await _accounts.GetAccountAsync(employeeId);
             if (target == null) return RequestResult.NotFound();
-            if (target.IsProtectedRole) return Protected();                        // R15
+            var protectedError = CheckTarget(actorRole, adminId, target);          // R15
+            if (protectedError != null) return protectedError;
 
             if (target.AccountStatus == null)
                 return RequestResult.Invalid($"{target.FullName} has no login account.");
@@ -186,20 +201,41 @@ namespace ROKA_Employee_Management.Services
         // The rules, one small method each
         // =====================================================================
 
-        /// <summary>R14: the caller must be an Admin whose employee record and login are both Active.</summary>
-        private async Task<RequestResult?> CheckAdminAsync(int adminId)
+        /// <summary>R14: the caller must be an HR Admin or Super Admin whose employee record and login are both Active.</summary>
+        private async Task<(RequestResult? Denied, string Role)> CheckAdminAsync(int adminId)
         {
             var admin = await _requests.GetRequesterAsync(adminId);
-            if (admin == null || admin.AccessRole != "Admin")
-                return RequestResult.Forbidden("Only an Admin can do this.");
+            if (admin == null || !Roles.IsAdmin(admin.AccessRole))
+                return (RequestResult.Forbidden("Only an HR Admin or Super Admin can do this."), string.Empty);
             if (admin.EmploymentStatus != "Active" || admin.AccountStatus != "Active")
-                return RequestResult.Forbidden("Your account is inactive.");
-            return null;
+                return (RequestResult.Forbidden("Your account is inactive."), string.Empty);
+            return (null, admin.AccessRole);
         }
 
-        /// <summary>R15 message.</summary>
-        private static RequestResult Protected() =>
-            RequestResult.Forbidden("HR Admin and Super Admin accounts are protected and can't be changed here.");
+        /// <summary>R15: the roles this administrator may give to an account.</summary>
+        public static bool CanAssignRole(string actorRole, string targetRole) => targetRole switch
+        {
+            Roles.Employee or Roles.Manager => Roles.IsAdmin(actorRole),
+            Roles.HrAdmin => Roles.IsSuperAdmin(actorRole),
+            _ => false   // Super Admin is never assigned here
+        };
+
+        /// <summary>R15: may this administrator change this existing account at all?</summary>
+        private static RequestResult? CheckTarget(string actorRole, int actorId, AccountRow target)
+        {
+            if (target.EmployeeId == actorId)
+                return RequestResult.Forbidden("You can't change your own account here. Ask another administrator.");
+            return CanAssignRole(actorRole, target.AccessRole)
+                ? null
+                : RequestResult.Forbidden(target.AccessRole == Roles.HrAdmin
+                    ? "Only a Super Admin can change HR Admin accounts."
+                    : "Super Admin accounts are protected and can't be changed here.");
+        }
+
+        private static RequestResult CannotAssign(string role) =>
+            RequestResult.Forbidden(role == Roles.HrAdmin
+                ? "Only a Super Admin can create HR Admin accounts or give someone the HR Admin role."
+                : "That role can't be given here.");
 
         /// <summary>R16: checks every field of the form and builds the values to save.</summary>
         private static (AccountValues? Values, RequestResult? Error) ValidateFields(AccountInput input)
@@ -222,8 +258,8 @@ namespace ROKA_Employee_Management.Services
                 return (null, RequestResult.Invalid($"The job title can be at most {AccountRules.MaxNameLength} characters."));
 
             var role = (input.Role ?? string.Empty).Trim();
-            if (role != "Employee" && role != "Manager")
-                return (null, RequestResult.Invalid("Choose the role: Employee or Manager."));
+            if (role != Roles.Employee && role != Roles.Manager && role != Roles.HrAdmin)
+                return (null, RequestResult.Invalid("Choose the role: Employee, Manager or HR Admin."));
 
             if (input.DepartmentId == null)
                 return (null, RequestResult.Invalid("Choose a department."));
@@ -246,8 +282,8 @@ namespace ROKA_Employee_Management.Services
                 return (null, RequestResult.Invalid("Enter a valid hire date (not more than a year ahead)."));
             }
 
-            // R17: a Manager reports to nobody, whatever the form says.
-            int? managerId = role == "Manager" ? null : input.ManagerId;
+            // R17: a Manager or HR Admin reports to nobody, whatever the form says.
+            int? managerId = role == Roles.Manager || role == Roles.HrAdmin ? null : input.ManagerId;
 
             return (new AccountValues(first, last, email, title, role, input.DepartmentId.Value, managerId,
                 Math.Round(wage, 2), type, hired.Date), null);

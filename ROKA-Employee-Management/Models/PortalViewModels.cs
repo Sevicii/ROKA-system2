@@ -11,6 +11,7 @@ public class NewRequestInput
     public DateTime? Start { get; set; }
     public DateTime? End { get; set; }
     public string? Reason { get; set; }
+    public IFormFile? Attachment { get; set; }   // Leave only, optional (RequestService R10)
 }
 
 public class RequestsPageModel

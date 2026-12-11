@@ -34,6 +34,9 @@ namespace ROKA_Employee_Management.Data
         public const string LeaveTypeUpdated = "leave_type.updated";
         public const string LeaveTypeActivated = "leave_type.activated";
         public const string LeaveTypeDeactivated = "leave_type.deactivated";
+
+        public const string BalanceUpdated = "balance.updated";   // HR changed entitlement / carryover / adjustment of one balance
+        public const string BalancesCreated = "balance.created";  // HR created the missing balances of a year
     }
 
     /// <summary>
@@ -100,6 +103,21 @@ namespace ROKA_Employee_Management.Data
               FROM leave_types
              WHERE leave_type_id = @LeaveTypeId";
 
+        /// <summary>One leave balance (employee x type x year). Days only: never a wage or allowance.</summary>
+        public const string LeaveBalanceSnapshotSql = @"
+            SELECT JSON_OBJECT(
+                       'employee', CONCAT(e.first_name, ' ', e.last_name),
+                       'employeeNo', e.employee_no,
+                       'leaveType', lt.leave_type_name,
+                       'year', b.balance_year,
+                       'entitlement', b.entitlement_days,
+                       'carryover', b.carryover_days,
+                       'adjustment', b.adjustment_days)
+              FROM employee_leave_balances b
+              JOIN employees e ON e.employee_id = b.employee_id
+              JOIN leave_types lt ON lt.leave_type_id = b.leave_type_id
+             WHERE b.employee_id = @EmployeeId AND b.leave_type_id = @LeaveTypeId AND b.balance_year = @Year";
+
         /// <summary>
         /// The decision on a request. Written AFTER the UPDATE, inside the same transaction, from v_request_overview,
         /// so it carries who the request belonged to and what it asked for at the moment it was decided.
@@ -154,6 +172,11 @@ namespace ROKA_Employee_Management.Data
 
         public static Task<string?> LeaveTypeSnapshotAsync(IDbConnection connection, IDbTransaction? transaction, int leaveTypeId) =>
             connection.ExecuteScalarAsync<string?>(LeaveTypeSnapshotSql, new { LeaveTypeId = leaveTypeId }, transaction);
+
+        public static Task<string?> LeaveBalanceSnapshotAsync(IDbConnection connection, IDbTransaction? transaction,
+                                                              int employeeId, int leaveTypeId, int year) =>
+            connection.ExecuteScalarAsync<string?>(LeaveBalanceSnapshotSql,
+                new { EmployeeId = employeeId, LeaveTypeId = leaveTypeId, Year = year }, transaction);
 
         /// <summary>Call after the decision UPDATE changed one row. status is "Approved" or "Rejected".</summary>
         public static Task RecordDecisionAsync(IDbConnection connection, IDbTransaction? transaction, int actorId,

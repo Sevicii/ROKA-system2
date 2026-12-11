@@ -1,7 +1,7 @@
 ﻿@using System.Security.Claims
 @{
     // Each page sets: ViewData["Title"], ViewData["Subtitle"] (optional),
-    // ViewData["ActiveNav"] (dashboard | accounts | leaveconfig | coverage | myrequests | audit)
+    // ViewData["ActiveNav"] (dashboard | accounts | leaveconfig | balances | coverage | myrequests | reports | audit)
     // ViewData["HasNotifications"] and ViewData["PendingCount"] (optional, for the bell).
     var active = ViewData["ActiveNav"] as string ?? "dashboard";
     var subtitle = ViewData["Subtitle"] as string;
@@ -74,6 +74,15 @@
                     <span>Leave Configuration</span>
                 </a>
 
+                <a id="dash-nav-balances" class="@NavClass("balances")" data-testid="dash-nav-balances"
+                   asp-controller="Admin" asp-action="LeaveBalances" aria-current="@Current("balances")">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="4" y="5.5" width="16" height="14.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                        <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M9 15l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <span>Leave Balances</span>
+                </a>
+
                 <a id="dash-nav-queue" class="@NavClass("queue")" data-testid="dash-nav-queue"
                    asp-controller="Admin" asp-action="ReviewQueue" aria-current="@Current("queue")">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -101,6 +110,14 @@
                         <path d="M4.2 4.2v4.4h4.4M12 8v4.2l2.8 1.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
                     <span>My Requests</span>
+                </a>
+
+                <a id="dash-nav-reports" class="@NavClass("reports")" data-testid="dash-nav-reports"
+                   asp-controller="Admin" asp-action="Reports" aria-current="@Current("reports")">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4.5 20V10M10 20V4.5M15.5 20v-7M21 20H3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                    </svg>
+                    <span>Reports</span>
                 </a>
 
                 <a id="dash-nav-audit" class="@NavClass("audit")" data-testid="dash-nav-audit"
@@ -163,6 +180,7 @@
                             <div class="dash-profile-info">
                                 <p id="dash-profile-name" class="dash-profile-name" data-testid="dash-profile-name">@adminName</p>
                                 <p id="dash-profile-email" class="dash-profile-email" data-testid="dash-profile-email">@adminEmail</p>
+                                <p id="dash-profile-role" class="dash-profile-email" data-testid="dash-profile-role">@ROKA_Employee_Management.Services.Roles.Label(User.FindFirst(ClaimTypes.Role)?.Value)</p>
                             </div>
                             <form id="dash-logout-form" class="dash-logout-form" method="post"
                                   asp-controller="Account" asp-action="Logout">
@@ -180,6 +198,9 @@
         </div>
     </div>
 
+    <partial name="_AccessDeniedToast" />
+
+    <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/Dashboard.js" asp-append-version="true"></script>
     <script src="~/js/admin.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)

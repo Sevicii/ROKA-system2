@@ -18,7 +18,7 @@ Traits (Test Explorer > Group by Traits): feature (F-01…), feature name, requi
 
 ## Run in Visual Studio
 1. MySQL running with the `roka_ems` database (Database/01_create_schema.sql, 02_seed_login_accounts.sql).
-   The tests create employee **E-001** (`e001.employee@roka.local` / `Password123!`, wage 800, Vacation Leave 10 days for 2026 and 2027)
+   The tests create employee **E-001** (`e001.employee@roka.local` / `Password123!`, wage 800, Vacation Leave 10 days for this year and the next two)
    and clear its earlier requests automatically at the start of every run.
 2. Build the solution once, then install the Playwright browser one time (PowerShell, from the solution folder):
    `pwsh ROKA-Employee-Management.Tests/bin/Debug/net10.0/playwright.ps1 install chromium`
@@ -26,6 +26,6 @@ Traits (Test Explorer > Group by Traits): feature (F-01…), feature name, requi
 3. Start the web app **without debugging** (Ctrl+F5, `http` profile → http://localhost:5056).
 4. Test Explorer → Run All.
 
-Settings are in `test.runsettings` (base URL, connection string, headless). Set `ELOMS_HEADLESS` to `false` to watch the browser.
+Settings are in `test.runsettings` (base URL, headless). The database connection string is not stored in the repository: the tests use `ELOMS_DB` (environment variable or runsettings) if set, otherwise the web project's User Secrets value `ConnectionStrings:DefaultConnection` (set once with `dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Port=3306;Database=roka_ems;User=root;Password=..."` from the web project folder). Set `ELOMS_HEADLESS` to `false` to watch the browser.
 
-Note: the app refuses requests that start in the past, and the test plan's dates start on 14 Dec 2026, so run the suite before then.
+Dates: the app refuses requests that start in the past, so the tests compute their dates from today (`Infrastructure/TestDates.cs`). Each test case keeps the shape of the test plan (one day, Thursday to Sunday, crossing midnight, 30 Dec to 2 Jan), starting on the first Monday at least 7 days ahead.

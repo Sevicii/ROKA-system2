@@ -14,6 +14,8 @@ namespace ROKA_Employee_Management.Tests.Tests;
 [Category("Undertime Request")]
 public class UndertimeRequestTests : EmployeeTestBase
 {
+    private static int ThisYear => DateTime.Today.Year;
+
     private async Task<TimeRequestPage> OpenUndertimeFormAsync()
     {
         // Open the undertime request form (My Requests > New request > Undertime).
@@ -95,7 +97,7 @@ public class UndertimeRequestTests : EmployeeTestBase
     public async Task TC_11_SubmitValidUndertime_SavedAsPendingWith120Minutes()
     {
         await SubmitAndVerifySavedAsync(
-            new DateTime(2027, 1, 5, 15, 0, 0), new DateTime(2027, 1, 5, 17, 0, 0), "Medical appointment",
+            TestDates.At(21, 15), TestDates.At(21, 17), "Medical appointment",
             expectedInterval: "15:00 – 17:00", expectedDuration: "2 hrs / 120 mins", expectedMinutes: 120);
     }
 
@@ -105,7 +107,7 @@ public class UndertimeRequestTests : EmployeeTestBase
     public async Task TC_12_UndertimeDuration_IsCalculatedToTheMinute()
     {
         await SubmitAndVerifySavedAsync(
-            new DateTime(2027, 1, 6, 16, 15, 0), new DateTime(2027, 1, 6, 17, 0, 0), "Family errand",
+            TestDates.At(22, 16, 15), TestDates.At(22, 17), "Family errand",
             expectedInterval: "16:15 – 17:00", expectedDuration: "0.75 hrs / 45 mins", expectedMinutes: 45);
     }
 
@@ -114,7 +116,7 @@ public class UndertimeRequestTests : EmployeeTestBase
     [Description("TC-13: Submit undertime with an end time earlier than the start time. Expected: rejected; nothing saved.")]
     public async Task TC_13_UndertimeEndBeforeStart_IsRejected()
     {
-        await VerifyRejectedAsync(new DateTime(2027, 1, 7, 17, 0, 0), new DateTime(2027, 1, 7, 15, 0, 0),
+        await VerifyRejectedAsync(TestDates.At(23, 17), TestDates.At(23, 15),
             "Personal errand", blockedByBrowser: false);
     }
 
@@ -123,7 +125,7 @@ public class UndertimeRequestTests : EmployeeTestBase
     [Description("TC-14: Submit undertime with a blank reason. Expected: required-field validation appears; nothing saved.")]
     public async Task TC_14_UndertimeWithBlankReason_IsRejected()
     {
-        await VerifyRejectedAsync(new DateTime(2027, 1, 8, 15, 0, 0), new DateTime(2027, 1, 8, 17, 0, 0),
+        await VerifyRejectedAsync(TestDates.At(24, 15), TestDates.At(24, 17),
             "", blockedByBrowser: true);
     }
 
@@ -132,20 +134,20 @@ public class UndertimeRequestTests : EmployeeTestBase
     [Description("TC-15: Submit undertime and compare leave balances before and after. Expected: saved as Undertime; leave credits unchanged.")]
     public async Task TC_15_Undertime_DoesNotDeductLeaveCredits()
     {
-        var day = new DateOnly(2027, 1, 11);
-        var absenceStart = new DateTime(2027, 1, 11, 15, 0, 0);
-        var shiftEnd = new DateTime(2027, 1, 11, 17, 0, 0);
+        var day = TestDates.Day(25);
+        var absenceStart = TestDates.At(25, 15);
+        var shiftEnd = TestDates.At(25, 17);
         const string vacationLeave = TestSettings.LeaveType;
 
-        // Step 1: Open the dashboard and note the Vacation Leave balances: 10 (2026) and 10 (2027).
+        // Step 1: Open the dashboard and note the Vacation Leave balances: 10 (this year) and 10 (next year).
         var dashboard = await new SideNavigation(Page).OpenDashboardAsync();
         await dashboard.WaitUntilShownAsync();
-        var before2026 = await dashboard.GetRemainingDaysAsync(vacationLeave, 2026);
-        var before2027 = await dashboard.GetRemainingDaysAsync(vacationLeave, 2027);
+        var beforeThisYear = await dashboard.GetRemainingDaysAsync(vacationLeave, ThisYear);
+        var beforeNextYear = await dashboard.GetRemainingDaysAsync(vacationLeave, ThisYear + 1);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(before2026, Is.EqualTo(10));
-            Assert.That(before2027, Is.EqualTo(10));
+            Assert.That(beforeThisYear, Is.EqualTo(10));
+            Assert.That(beforeNextYear, Is.EqualTo(10));
         }
 
         // Step 2: Open the undertime request form.
@@ -158,7 +160,7 @@ public class UndertimeRequestTests : EmployeeTestBase
         await undertimePage.SubmitAsync();
         await Expect(undertimePage.SuccessNotice).ToContainTextAsync("Undertime request");
 
-        // Step 5: Open My Requests: listed as an Undertime request, Pending; no leave request for 11 Jan 2027.
+        // Step 5: Open My Requests: listed as an Undertime request, Pending; no leave request for that day.
         var history = await undertimePage.Navigation.OpenRequestHistoryAsync();
         var undertimeRows = history.RowsOfTypeStartingOn("Undertime", day);
         await Expect(undertimeRows).ToHaveCountAsync(1);
@@ -171,10 +173,10 @@ public class UndertimeRequestTests : EmployeeTestBase
         await dashboard.WaitUntilShownAsync();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(await dashboard.GetRemainingDaysAsync(vacationLeave, 2026), Is.EqualTo(before2026));
-            Assert.That(await dashboard.GetRemainingDaysAsync(vacationLeave, 2027), Is.EqualTo(before2027));
-            Assert.That(await TestDatabase.GetRemainingVacationLeaveAsync(2026), Is.EqualTo(10));
-            Assert.That(await TestDatabase.GetRemainingVacationLeaveAsync(2027), Is.EqualTo(10));
+            Assert.That(await dashboard.GetRemainingDaysAsync(vacationLeave, ThisYear), Is.EqualTo(beforeThisYear));
+            Assert.That(await dashboard.GetRemainingDaysAsync(vacationLeave, ThisYear + 1), Is.EqualTo(beforeNextYear));
+            Assert.That(await TestDatabase.GetRemainingVacationLeaveAsync(ThisYear), Is.EqualTo(10));
+            Assert.That(await TestDatabase.GetRemainingVacationLeaveAsync(ThisYear + 1), Is.EqualTo(10));
         }
     }
 }

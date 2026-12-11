@@ -53,16 +53,22 @@ namespace ROKA_Employee_Management.Services
     ///                          or later, overtime / undertime start at the current
     ///                          minute or later. When editing, this is only checked
     ///                          if the start was changed.
+    ///   R10 Attachment         Leave only, one optional PDF / JPG / PNG of at most 5 MB
+    ///                          (checks in Services/AttachmentService.cs). Saved with the
+    ///                          FIRST segment, in the same transaction; deleting the request
+    ///                          deletes the file. Editing a request keeps its file.
     /// </summary>
     public class RequestService
     {
         public const int MaxTextLength = 1000;
 
         private readonly RequestRepository _repository;
+        private readonly AttachmentService _attachments;
 
-        public RequestService(RequestRepository repository)
+        public RequestService(RequestRepository repository, AttachmentService attachments)
         {
             _repository = repository;
+            _attachments = attachments;
         }
 
         // =====================================================================
@@ -77,6 +83,14 @@ namespace ROKA_Employee_Management.Services
                           ?? CheckNotInPast(requestType, input, currentStart: null); // R9
             if (problem != null) return RequestResult.Invalid(problem);
 
+            if (input.Attachment != null)                                           // R10
+            {
+                if (requestType != RequestTypes.Leave)
+                    return RequestResult.Invalid("Attachments can only be added to leave requests.");
+                var fileProblem = await AttachmentService.ValidateAsync(input.Attachment);
+                if (fileProblem != null) return RequestResult.Invalid(fileProblem);
+            }
+
             var reviewerId = ChooseReviewer(requester!);                            // R5
             var reason = input.Reason!.Trim();
             int newId;
@@ -85,8 +99,21 @@ namespace ROKA_Employee_Management.Services
             {
                 // R3: a span that crosses Dec 31 is saved as linked segments, one per calendar year.
                 var segments = SplitByCalendarYear(input.Start!.Value.Date, input.End!.Value.Date);
-                var ids = await _repository.InsertLeaveSegmentsAsync(employeeId, input.LeaveTypeId!.Value,
-                    segments, requester!.WagePerDay, reason, reviewerId);
+
+                // R10: the file is written first, then linked in the same transaction as the request;
+                // if saving the request fails, the file is removed again.
+                var stored = input.Attachment == null ? null : await _attachments.SaveAsync(input.Attachment);
+                List<int> ids;
+                try
+                {
+                    ids = await _repository.InsertLeaveSegmentsAsync(employeeId, input.LeaveTypeId!.Value,
+                        segments, requester!.WagePerDay, reason, reviewerId, stored);
+                }
+                catch
+                {
+                    _attachments.Delete(stored?.StoredName);
+                    throw;
+                }
                 newId = ids[0];
 
                 if (ids.Count > 1)
@@ -139,8 +166,10 @@ namespace ROKA_Employee_Management.Services
             if (problem != null) return problem;
 
             var key = RequestKeys.Format(request!.RequestType, request.RequestId);
+            var storedFile = request.IsLeave ? await _attachments.GetStoredNameAsync(request.RequestId) : null;
             var deleted = await _repository.DeleteAsync(request.RequestType, request.RequestId, employeeId);
             if (deleted == 0) return AlreadyReviewed(key);                                   // R8
+            _attachments.Delete(storedFile);                                                 // R10 (the row went with the request)
             return RequestResult.Success($"Request {key} deleted.");
         }
 
@@ -424,6 +453,7 @@ namespace ROKA_Employee_Management.Services
         private static RecentRequestItem ToRecentItem(RequestOverview r) => new()
         {
             RequestId = RequestKeys.Format(r.RequestType, r.RequestId),
+            AttachmentLeaveId = r.HasAttachment ? r.RequestId : null,
             Type = r.RequestType,
             DateAndDuration = DescribeDates(r),
             Reason = r.Reason,

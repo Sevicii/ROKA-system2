@@ -31,6 +31,7 @@ public static class AuditCategories
         "coverage" => (Coverage, "Coverage"),
         "routing" => (Coverage, "Routing"),
         "leave_type" => (Leave, "Leave Credits"),
+        "balance" => (Leave, "Leave Credits"),
         _ => (Other, "Other")
     };
 
@@ -40,7 +41,7 @@ public static class AuditCategories
         Decisions => new[] { "decision" },
         Accounts => new[] { "account", "role" },
         Coverage => new[] { "coverage", "routing" },
-        Leave => new[] { "leave_type" },
+        Leave => new[] { "leave_type", "balance" },
         _ => null
     };
 

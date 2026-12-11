@@ -157,7 +157,8 @@
                             data-requester="@r.RequesterName" data-dept="@r.DepartmentName" data-route="@r.RouteLabel"
                             data-interval="@r.Interval" data-details="@r.Details" data-reason="@r.Reason"
                             data-submitted="@When(r.SubmittedAt)" data-reviewer="@r.ReviewerName" data-reviewed="@When(r.ReviewedAt)"
-                            data-remarks="@r.ReviewRemarks" data-search="@r.SearchText" data-sort="@r.SortTicks">
+                            data-remarks="@r.ReviewRemarks" data-search="@r.SearchText" data-sort="@r.SortTicks"
+                            data-attachment-url="@(r.AttachmentLeaveId is int attId ? Url.Action("Leave", "Attachments", new { id = attId }) : null)">
                             <td><span class="rq-person"><img src="~/images/icons/default_profile.png" alt="" />@r.RequesterName</span></td>
                             <td>@r.RouteLabel</td>
                             <td>@r.RequestType</td>
@@ -223,6 +224,10 @@
             <div class="dash-details-wide"><dt>Role &amp; route reason</dt><dd id="rq-review-route"></dd></div>
             <div class="dash-details-wide"><dt>Request details</dt><dd id="rq-review-details"></dd></div>
             <div class="dash-details-wide"><dt>Reason</dt><dd id="rq-review-reason"></dd></div>
+            @* Filled by site.js from the row's data-attachment-url (leave requests with a file only). *@
+            <div class="dash-details-wide" data-attachment-slot hidden>
+                <dt>Attachment</dt><dd><a href="#" data-attachment-link data-testid="rq-review-attachment">Download attachment</a></dd>
+            </div>
         </dl>
 
         <label class="dash-label" for="rq-review-remarks">Remarks</label>
@@ -265,6 +270,10 @@
             <div id="rq-view-by-wrap"><dt>Decided by</dt><dd id="rq-view-by"></dd></div>
             <div id="rq-view-on-wrap"><dt>Decided on</dt><dd id="rq-view-on"></dd></div>
             <div id="rq-view-remarks-wrap" class="dash-details-wide"><dt>Remarks</dt><dd id="rq-view-remarks"></dd></div>
+            @* Filled by site.js from the row's data-attachment-url (leave requests with a file only). *@
+            <div class="dash-details-wide" data-attachment-slot hidden>
+                <dt>Attachment</dt><dd><a href="#" data-attachment-link data-testid="rq-view-attachment">Download attachment</a></dd>
+            </div>
         </dl>
 
         <p id="rq-view-final" class="dash-dialog-summary">This decision is final and cannot be changed.</p>

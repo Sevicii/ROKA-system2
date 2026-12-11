@@ -3,7 +3,7 @@ ROKA FIGMA VIEW IMPLEMENTATION
 Reference: imported ROKA design pQu7o6w1kn00D5AgXAZwaR, inspected through direct browser control.
 
 Added screens and routes
-- / : workforce landing page, feature cards, three-step workflow, employee/manager benefits, access call-to-action, footer.
+- / : (landing page removed) now redirects to /Account/Login, which sends a signed-in user on to their own dashboard.
 - /Requests/Leave : personal leave balances, request list and application form.
 - /Requests/Overtime : personal overtime totals, list and submission form.
 - /Requests/Undertime : personal undertime totals, list and submission form.

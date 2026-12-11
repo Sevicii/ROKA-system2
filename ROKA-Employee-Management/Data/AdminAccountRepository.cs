@@ -66,8 +66,13 @@ namespace ROKA_Employee_Management.Data
         // Reading
         // =====================================================================
 
-        /// <summary>The numbers behind the four stat cards (Employees and Managers only).</summary>
-        public async Task<AccountStats> GetStatsAsync()
+        // Which roles the directory shows. HR Admin rows only for a Super Admin; Super Admin rows never.
+        private const string DirectoryRoles = @"
+                (e.access_role IN ('Employee', 'Manager')
+                 OR (@IncludeHrAdmins AND e.access_role = 'Admin'))";
+
+        /// <summary>The numbers behind the stat cards (Employees and Managers; HR Admins too when includeHrAdmins).</summary>
+        public async Task<AccountStats> GetStatsAsync(bool includeHrAdmins)
         {
             const string sql = @"
                 SELECT CAST(COALESCE(SUM(CASE WHEN e.access_role = 'Manager'
@@ -76,25 +81,31 @@ namespace ROKA_Employee_Management.Data
                        CAST(COALESCE(SUM(CASE WHEN e.access_role = 'Employee'
                                                AND e.employment_status = 'Active'
                                                AND ua.account_status = 'Active' THEN 1 ELSE 0 END), 0) AS SIGNED) AS ActiveEmployees,
+                       CAST(COALESCE(SUM(CASE WHEN e.access_role = 'Admin'
+                                               AND e.employment_status = 'Active'
+                                               AND ua.account_status = 'Active' THEN 1 ELSE 0 END), 0) AS SIGNED) AS ActiveHrAdmins,
                        CAST(COALESCE(SUM(CASE WHEN e.employment_status = 'Active'
                                                AND ua.account_status = 'Active' THEN 0 ELSE 1 END), 0) AS SIGNED) AS InactiveAccounts
                 FROM employees e
                 LEFT JOIN user_accounts ua ON ua.employee_id = e.employee_id
-                WHERE e.access_role IN ('Employee', 'Manager')";
+                WHERE " + DirectoryRoles;
 
             using var connection = new MySqlConnection(_connectionString);
-            return await connection.QuerySingleAsync<AccountStats>(sql);
+            return await connection.QuerySingleAsync<AccountStats>(sql, new { IncludeHrAdmins = includeHrAdmins });
         }
 
-        /// <summary>Every Employee and Manager (never Admin / Super Admin). Managers first, then A-Z.</summary>
-        public async Task<List<AccountRow>> GetDirectoryAsync()
+        /// <summary>
+        /// Every Employee and Manager, plus HR Admins when includeHrAdmins (Super Admin viewers).
+        /// Super Admins are never listed. HR Admins first, then Managers, then A-Z.
+        /// </summary>
+        public async Task<List<AccountRow>> GetDirectoryAsync(bool includeHrAdmins)
         {
             const string filter = @"
-                WHERE e.access_role IN ('Employee', 'Manager')
-                ORDER BY (e.access_role = 'Manager') DESC, e.first_name, e.last_name";
+                WHERE " + DirectoryRoles + @"
+                ORDER BY (e.access_role = 'Admin') DESC, (e.access_role = 'Manager') DESC, e.first_name, e.last_name";
 
             using var connection = new MySqlConnection(_connectionString);
-            return (await connection.QueryAsync<AccountRow>(DirectorySelect + filter)).ToList();
+            return (await connection.QueryAsync<AccountRow>(DirectorySelect + filter, new { IncludeHrAdmins = includeHrAdmins })).ToList();
         }
 
         /// <summary>One person with any role (the service decides whether the role is in scope).</summary>

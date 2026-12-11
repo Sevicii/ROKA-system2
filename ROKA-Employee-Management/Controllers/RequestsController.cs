@@ -27,7 +27,11 @@ public class RequestsController : Controller
     [HttpGet] public Task<IActionResult> History() => Page(null);
 
     // POST /Requests/Create   (the "New request" form on the Leave / Overtime / Undertime pages)
+    // Leave may carry one attachment (multipart form, Input.Attachment); the 6 MB limit leaves room
+    // for the 5 MB file plus the other fields. The file rules are in Services/AttachmentService.cs.
     [HttpPost, ValidateAntiForgeryToken]
+    [RequestSizeLimit(AttachmentRules.RequestLimitBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = AttachmentRules.RequestLimitBytes)]
     public async Task<IActionResult> Create(string type, [Bind(Prefix = "Input")] NewRequestInput input)
     {
         if (type != RequestTypes.Leave && type != RequestTypes.Overtime && type != RequestTypes.Undertime)

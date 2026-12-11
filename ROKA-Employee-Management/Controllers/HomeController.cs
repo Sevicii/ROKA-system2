@@ -6,9 +6,11 @@ namespace ROKA_Employee_Management.Controllers
 {
     public class HomeController : Controller
     {
+        // GET: /   There is no landing page: go straight to Login.
+        // Login sends anyone who is already signed in on to their own dashboard.
         public IActionResult Index()
         {
-            return View();
+            return RedirectToAction("Login", "Account");
         }
 
         public IActionResult Privacy()

@@ -13,9 +13,11 @@ namespace ROKA_Employee_Management.Controllers;
 // the leave type rules (R21-R26) in Services/AdminLeaveConfigService.cs,
 // the team coverage rules (R28-R34) in Services/AdminCoverageService.cs,
 // the My Requests rules (R35-R39) in Services/AdminMyRequestsService.cs,
-// the Audit Log rules (R40-R44) in Services/AdminAuditLogService.cs.
+// the Audit Log rules (R40-R44) in Services/AdminAuditLogService.cs,
+// the leave balance rules (R45-R51) in Services/AdminLeaveBalanceService.cs,
+// the report rules (R52-R55) in Services/ReportsService.cs.
 // The Admin Review Queue page (R27) reads through AdminService and uses the same Claim and Decide actions.
-[Authorize(Roles = "Admin")]
+[Authorize(Roles = Roles.AdminRoles)]
 public class AdminController : Controller
 {
     private readonly AdminService _admin;
@@ -24,9 +26,12 @@ public class AdminController : Controller
     private readonly AdminCoverageService _coverage;
     private readonly AdminMyRequestsService _myRequests;
     private readonly AdminAuditLogService _auditLog;
+    private readonly AdminLeaveBalanceService _balances;
+    private readonly ReportsService _reports;
 
     public AdminController(AdminService admin, AdminAccountService accounts, AdminLeaveConfigService leave,
-        AdminCoverageService coverage, AdminMyRequestsService myRequests, AdminAuditLogService auditLog)
+        AdminCoverageService coverage, AdminMyRequestsService myRequests, AdminAuditLogService auditLog,
+        AdminLeaveBalanceService balances, ReportsService reports)
     {
         _admin = admin;
         _accounts = accounts;
@@ -34,6 +39,8 @@ public class AdminController : Controller
         _coverage = coverage;
         _myRequests = myRequests;
         _auditLog = auditLog;
+        _balances = balances;
+        _reports = reports;
     }
 
     private int CurrentEmployeeId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -81,7 +88,7 @@ public class AdminController : Controller
     [HttpGet]
     public async Task<IActionResult> Accounts()
     {
-        return View("Accounts", await _accounts.BuildPageAsync());
+        return View("Accounts", await _accounts.BuildPageAsync(CurrentEmployeeId));
     }
 
     // POST /Admin/CreateAccount ("Create Account" popup)
@@ -116,7 +123,7 @@ public class AdminController : Controller
     [HttpGet]
     public async Task<IActionResult> LeaveConfig()
     {
-        return View("LeaveConfig", await _leave.BuildPageAsync());
+        return View("LeaveConfig", await _leave.BuildPageAsync(CurrentEmployeeId));
     }
 
     // POST /Admin/CreateLeaveType ("Add Leave Type" popup)
@@ -144,6 +151,33 @@ public class AdminController : Controller
     }
 
     // ------------------------------------------------------------------
+    // Leave Balances (the buttons are wired up by wwwroot/js/leavebalances.js)
+    // ------------------------------------------------------------------
+
+    // GET: /Admin/LeaveBalances?year=2027
+    [HttpGet]
+    public async Task<IActionResult> LeaveBalances(int? year)
+    {
+        return View("LeaveBalances", await _balances.BuildPageAsync(CurrentEmployeeId, year));
+    }
+
+    // POST /Admin/UpdateLeaveBalance ("Edit balance" popup)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateLeaveBalance([FromForm] LeaveBalanceInput input)
+    {
+        var result = await _balances.UpdateAsync(CurrentEmployeeId, input);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // POST /Admin/CreateMissingBalances ("Create missing balances" button)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateMissingBalances(int year)
+    {
+        var result = await _balances.CreateMissingAsync(CurrentEmployeeId, year);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // ------------------------------------------------------------------
     // Team Coverage (the buttons are wired up by wwwroot/js/coverage.js)
     // ------------------------------------------------------------------
 
@@ -151,7 +185,7 @@ public class AdminController : Controller
     [HttpGet]
     public async Task<IActionResult> Coverage()
     {
-        return View("Coverage", await _coverage.BuildPageAsync());
+        return View("Coverage", await _coverage.BuildPageAsync(CurrentEmployeeId));
     }
 
     // POST /Admin/PreviewCoverage (the "Review change" step of the popup: nothing is saved)
@@ -196,10 +230,14 @@ public class AdminController : Controller
 
     // POST /Admin/CreateMyRequest ("Submit Request" in the New Request popup)
     // Leave sends start / end as dates ("2026-12-22"); Overtime and Undertime send "2026-12-22T18:00".
+    // Leave may carry one attachment (multipart, field "attachment"; rules in Services/AttachmentService.cs).
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateMyRequest(string? type, int? leaveTypeId, DateTime? start, DateTime? end, string? reason)
+    [RequestSizeLimit(AttachmentRules.RequestLimitBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = AttachmentRules.RequestLimitBytes)]
+    public async Task<IActionResult> CreateMyRequest(string? type, int? leaveTypeId, DateTime? start, DateTime? end, string? reason,
+                                                     IFormFile? attachment)
     {
-        var input = new NewRequestInput { LeaveTypeId = leaveTypeId, Start = start, End = end, Reason = reason };
+        var input = new NewRequestInput { LeaveTypeId = leaveTypeId, Start = start, End = end, Reason = reason, Attachment = attachment };
         var result = await _myRequests.SubmitAsync(CurrentEmployeeId, type, input);
         return StatusCode(result.StatusCode, new { message = result.Message });
     }
@@ -220,6 +258,30 @@ public class AdminController : Controller
     public async Task<IActionResult> AuditLogExport(string? category, string? q)
     {
         var result = await _auditLog.ExportAsync(CurrentEmployeeId, category, q);
+        if (!result.Ok) return StatusCode(result.StatusCode, result.Message);
+
+        Response.Headers["Cache-Control"] = "no-store";
+        return File(result.Content, "text/csv; charset=utf-8", result.FileName);
+    }
+
+    // ------------------------------------------------------------------
+    // Reports (filters are a plain GET form; wwwroot/js/reports.js only adds the CSV link and the search)
+    // ------------------------------------------------------------------
+
+    // GET: /Admin/Reports?from=2026-12-01&to=2026-12-31&department=&type=&status=
+    [HttpGet]
+    public async Task<IActionResult> Reports([FromQuery] ReportFilterInput filter)
+    {
+        var model = await _reports.BuildAdminPageAsync(CurrentEmployeeId, filter);
+        if (model == null) return RedirectToAction("AccessDenied", "Account", new { returnUrl = "/Admin/Reports" });
+        return View("Reports", model);
+    }
+
+    // GET: /Admin/ReportsExport (same filters as Reports)
+    [HttpGet]
+    public async Task<IActionResult> ReportsExport([FromQuery] ReportFilterInput filter)
+    {
+        var result = await _reports.ExportAdminAsync(CurrentEmployeeId, filter);
         if (!result.Ok) return StatusCode(result.StatusCode, result.Message);
 
         Response.Headers["Cache-Control"] = "no-store";

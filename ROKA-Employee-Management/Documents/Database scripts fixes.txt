@@ -24,6 +24,8 @@ what was changed and why.
   04  leave_types config columns          ONLY for a database made before it existed
   05  Admin dashboard demo data           optional
   06  Review Queue demo data              optional, needs 05
+  07  leave_request_attachments table     ONLY for a database made before it existed
+  08  two Super Admin accounts            development only (see section 6)
 
 Why: two scripts were both numbered 03, so "run after 03" was unclear.
 The renames were done with git mv, so the file history is kept.
@@ -90,9 +92,10 @@ i) Demo leave dated before it was submitted (06, was 05_seed_review_queue_demo.s
 3. WHAT TO RUN ON YOUR OWN DATABASE
 -----------------------------------
 
-  Building a new database:   01, 02, then 05 and 06 if you want demo data.
-  Keeping your database:     03 and 04 (safe even if you ran them before),
-                             then 05 and 06 if you want demo data.
+  Building a new database:   01, 02, then 05 and 06 if you want demo data,
+                             and 08 for the two Super Admin logins.
+  Keeping your database:     03, 04 and 07 (safe even if you ran them before),
+                             then 05, 06 and 08 if you want demo data.
 
 
 4. HOW IT WAS TESTED
@@ -120,3 +123,23 @@ afterwards. No other script depends on it.)
 - No application code was changed. The error message in
   Data/AdminLeaveConfigRepository.cs still points to 04_leave_config.sql,
   which kept its name.
+
+
+6. ADDED LATER: SCRIPTS 07 AND 08
+---------------------------------
+
+07_add_leave_attachments.sql
+  Leave requests can now carry one file (PDF, JPG or PNG, up to 5 MB).
+  The file itself is saved on disk in App_Data/attachments (outside wwwroot,
+  so it is never served as a public file; the folder is in .gitignore and can be
+  moved with the "Attachments:Path" setting). The table only records which
+  request the file belongs to, its original name, type and size.
+  Same rule as 03 and 04: the table is in 01 for new databases, and 07 adds it
+  to an existing one. Without 07 an older database shows an error on every
+  request list, because the lists check whether a request has a file.
+
+08_seed_super_admins.sql
+  Adds two Super Admin accounts in Human Resources (password Password123!,
+  like the other demo accounts). There are two on purpose: a Super Admin's own
+  request can only be decided by ANOTHER Super Admin, so with only one it would
+  stay Pending. Development data only, never run it on a real database.

@@ -26,6 +26,7 @@ namespace ROKA_Employee_Management.Models
         public string? ReviewerName { get; set; }
         public DateTime? ReviewedAt { get; set; }
         public string? ReviewRemarks { get; set; }
+        public bool HasAttachment { get; set; }                   // Leave only: a file was attached (R10)
 
         public bool IsLeave => RequestType == RequestTypes.Leave;
         public decimal RequestedHours => (RequestedMinutes ?? 0) / 60m;

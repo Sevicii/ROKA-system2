@@ -1,0 +1,18 @@
+@using ROKA_Employee_Management.Controllers
+@*
+    Shown once after AccountController.AccessDenied sends someone back to their own dashboard
+    (for example an Employee who opened /Admin). The message says who that page is for.
+    Rendered by _DashboardLayout and _AdminLayout; site.js hides it after a few seconds.
+*@
+@{
+    var accessDenied = TempData[AccountController.AccessDeniedKey] as string;
+}
+@if (!string.IsNullOrEmpty(accessDenied))
+{
+    <div id="access-denied-toast" class="dash-toast dash-toast--error dash-toast--top" data-testid="access-denied-toast"
+         role="alert" aria-live="assertive">
+        <strong class="dash-toast-title">Access denied.</strong>
+        <span>@accessDenied</span>
+        <button type="button" class="dash-toast-close" data-toast-close aria-label="Dismiss">&times;</button>
+    </div>
+}

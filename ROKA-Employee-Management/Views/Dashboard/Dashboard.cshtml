@@ -156,7 +156,8 @@
                             data-leave-type-id="@r.LeaveTypeId"
                             data-start="@r.StartValue"
                             data-end="@r.EndValue"
-                            data-days="@(r.Days.HasValue ? D(r.Days.Value) : "")">
+                            data-days="@(r.Days.HasValue ? D(r.Days.Value) : "")"
+                            data-attachment-url="@(r.AttachmentLeaveId is int attId ? Url.Action("Leave", "Attachments", new { id = attId }) : null)">
                             <td>@r.RequestId</td>
                             <td>@r.Type</td>
                             <td>@r.DateAndDuration</td>

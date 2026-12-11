@@ -21,6 +21,15 @@
             $"AND {account}.account_status = 'Active' AND {employee}.review_available = TRUE)";
 
         /// <summary>
+        /// A true / false condition: this employee is on the team of the Manager in @ManagerId.
+        /// Team = Employees who report to the Manager directly, plus Employees with no manager in a
+        /// department where the Manager is the fallback reviewer (the same people the Manager reviews).
+        /// </summary>
+        public static string TeamMember(string employee, string department) =>
+            $"({employee}.access_role = 'Employee' AND ({employee}.manager_id = @ManagerId " +
+            $"OR ({employee}.manager_id IS NULL AND {department}.fallback_manager_id = @ManagerId)))";
+
+        /// <summary>
         /// Why a configured fallback manager is NOT eligible: 'not a Manager', 'inactive' or 'away'.
         /// NULL when nobody is configured or when the configured manager is eligible.
         /// </summary>

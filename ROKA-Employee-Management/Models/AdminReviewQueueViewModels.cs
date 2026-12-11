@@ -37,6 +37,7 @@ public class ReviewQueueViewModel
 public class ReviewQueueItem
 {
     public string RequestId { get; set; } = string.Empty;       // "#LV-005", "#OT-002", "#UT-001"
+    public int? AttachmentLeaveId { get; set; }                 // leave_request_id when a file is attached (R10)
     public string RequestType { get; set; } = string.Empty;     // see RequestTypes
     public string RequesterName { get; set; } = string.Empty;
     public string RequesterRole { get; set; } = string.Empty;   // Employee or Manager

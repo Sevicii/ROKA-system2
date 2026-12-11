@@ -7,10 +7,11 @@
 -- Script order (the number is the run order):
 --   01 this script                      always (fresh database)
 --   02 seed login accounts              always (demo data)
---   03, 04 upgrades                     ONLY for a database created before they existed;
+--   03, 04, 07 upgrades                 ONLY for a database created before they existed;
 --                                       this script already contains their changes
 --   05 seed admin demo                  optional demo data for the Admin pages
 --   06 seed review queue demo           optional, needs 05
+--   08 seed super admins                optional: two Super Admin logins (development only)
 --
 -- The database only stores data. It has NO triggers, NO stored procedures and
 -- NO CHECK constraints. Every business rule (who may file, edit or review a
@@ -247,6 +248,30 @@ CREATE TABLE user_accounts (
         REFERENCES employees (employee_id),
     CONSTRAINT fk_user_accounts_created_by FOREIGN KEY (created_by_employee_id)
         REFERENCES employees (employee_id)
+) ENGINE = InnoDB;
+
+-- -----------------------------------------------------------------------------
+-- 8b Leave request attachments (at most one file per leave request)
+--   The file itself is stored on disk OUTSIDE wwwroot (Attachments:Path, default
+--   App_Data/attachments) under stored_name, a random GUID name; the original file
+--   name is only shown to people. A leave split at Dec 31 keeps its file on the
+--   FIRST segment (the one the others link to). Deleting the request deletes this
+--   row (ON DELETE CASCADE); the application deletes the file.
+-- -----------------------------------------------------------------------------
+CREATE TABLE leave_request_attachments (
+    attachment_id     INT           NOT NULL AUTO_INCREMENT,
+    leave_request_id  INT           NOT NULL,
+    original_name     VARCHAR(255)  NOT NULL,
+    stored_name       VARCHAR(64)   NOT NULL,
+    content_type      VARCHAR(100)  NOT NULL,
+    size_bytes        INT           NOT NULL,
+    uploaded_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT pk_leave_request_attachments PRIMARY KEY (attachment_id),
+    CONSTRAINT uq_leave_request_attachments_request UNIQUE (leave_request_id),
+    CONSTRAINT uq_leave_request_attachments_stored UNIQUE (stored_name),
+    CONSTRAINT fk_leave_request_attachments_request FOREIGN KEY (leave_request_id)
+        REFERENCES leave_requests (leave_request_id) ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
 -- -----------------------------------------------------------------------------

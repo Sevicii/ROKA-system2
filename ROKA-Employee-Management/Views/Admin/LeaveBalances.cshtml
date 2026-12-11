@@ -1,0 +1,267 @@
+@model LeaveBalancesViewModel
+@using ROKA_Employee_Management.Models
+@{
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    ViewData["Title"] = "Leave Balances";
+    ViewData["Subtitle"] = Model.CanManageHrAdmins
+        ? "Super Admin · Entitlement, Carryover & Signed Adjustments (Employees, Managers & HR Admins)"
+        : "HR Admin · Entitlement, Carryover & Signed Adjustments (Employees & Managers)";
+    ViewData["ActiveNav"] = "balances";
+    ViewData["SearchPlaceholder"] = "Search employees, leave types, departments...";
+    ViewData["HasNotifications"] = Model.HasNotifications;
+    ViewData["PendingCount"] = Model.PendingAdminReview;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/leaveconfig.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/leavebalances.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script src="~/js/leavebalances.js" asp-append-version="true"></script>
+}
+
+@* Anti-forgery token read by leavebalances.js for the edit / create calls *@
+@Html.AntiForgeryToken()
+
+<main id="dash-content" class="dash-content admin-content lc-content lb-content">
+
+    <div class="lc-actions lb-actions">
+        <form id="lb-year-form" class="lb-year" method="get" action="@Url.Action("LeaveBalances", "Admin")">
+            <label class="dash-label" for="lb-year">Balance year</label>
+            <select id="lb-year" name="year" class="lc-input lb-year-select" data-testid="lb-year">
+                @foreach (var y in Model.Years)
+                {
+                    <option value="@y" selected="@(y == Model.Year)">@y</option>
+                }
+            </select>
+            <noscript><button type="submit" class="dash-button dash-button--ghost">Show</button></noscript>
+        </form>
+
+        <button id="lb-create-button" type="button" class="dash-button lc-add-button" data-testid="lb-create-button"
+                disabled="@(Model.MissingBalances == 0)"
+                title="@(Model.MissingBalances == 0 ? "Every active employee already has all balances for " + Model.Year : "Create the missing balances with each leave type's default entitlement")">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            Create Missing Balances (@Model.MissingBalances)
+        </button>
+    </div>
+
+    <!-- ========== Stat cards ========== -->
+    <section id="lb-stats" class="dash-stats admin-stats lc-stats" aria-label="Leave balance summary">
+
+        <article class="dash-stat" data-testid="lb-stat-employees">
+            <span class="dash-stat-icon dash-stat-icon--blue">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M16 5.3a3 3 0 0 1 0 5.6M17.5 14.8c1.7.6 2.8 2.2 3.1 4.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Employees Listed</p>
+                <p class="dash-stat-value" data-testid="lb-stat-employees-value">@Model.EmployeesListed</p>
+                <p class="dash-stat-note">Active, with a @Model.Year balance</p>
+            </div>
+        </article>
+
+        <article class="dash-stat" data-testid="lb-stat-balances">
+            <span class="dash-stat-icon dash-stat-icon--blue">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3.5" y="5" width="17" height="15.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <path d="M3.5 10h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Balances</p>
+                <p class="dash-stat-value" data-testid="lb-stat-balances-value">@Model.Rows.Count</p>
+                <p class="dash-stat-note">Employee × leave type</p>
+            </div>
+        </article>
+
+        <article class="dash-stat" data-testid="lb-stat-adjusted">
+            <span class="dash-stat-icon dash-stat-icon--teal">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 20l1-4.2L16.6 4.2a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.2 19 4 20Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">With Carryover or Adjustment</p>
+                <p class="dash-stat-value" data-testid="lb-stat-adjusted-value">@Model.AdjustedBalances</p>
+                <p class="dash-stat-note">Every change is in the Audit Log</p>
+            </div>
+        </article>
+
+        <article class="dash-stat" data-testid="lb-stat-missing">
+            <span class="dash-stat-icon @(Model.MissingBalances > 0 ? "dash-stat-icon--coral" : "dash-stat-icon--teal")">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <path d="M12 7.5v5M12 16h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+            </span>
+            <div>
+                <p class="dash-stat-label">Missing Balances</p>
+                <p class="dash-stat-value" data-testid="lb-stat-missing-value">@Model.MissingBalances</p>
+                <p class="dash-stat-note">Needed before leave can be filed</p>
+            </div>
+        </article>
+    </section>
+
+    <!-- ========== Balance table ========== -->
+    <section id="lb-directory" class="dash-panel lc-directory lb-directory" data-testid="lb-directory" aria-labelledby="lb-directory-title"
+             data-update-url="@Url.Action("UpdateLeaveBalance", "Admin")"
+             data-create-url="@Url.Action("CreateMissingBalances", "Admin")"
+             data-year="@Model.Year">
+
+        <h2 id="lb-directory-title" class="dash-panel-title">Leave Balances for @Model.Year</h2>
+
+        <div class="lc-toolbar">
+            <div class="lc-search">
+                <svg class="lc-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2" />
+                    <path d="M15.5 15.5 21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+                <input id="lb-search" class="lc-search-input" data-testid="lb-search" type="search"
+                       placeholder="Search..." aria-label="Search the balances" />
+            </div>
+
+            <div class="lc-filters">
+                <label class="lb-sr-only" for="lb-dept">Department</label>
+                <select id="lb-dept" class="lc-input lb-filter-select" data-testid="lb-dept">
+                    <option value="">All departments</option>
+                    @foreach (var d in Model.Departments)
+                    {
+                        <option value="@d">@d</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        <div class="dash-table-scroll lc-table-scroll">
+            <table id="lb-table" class="dash-table lc-table lb-table" data-testid="lb-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Employee</th>
+                        <th scope="col">Leave Type</th>
+                        <th scope="col" class="lb-num">Entitlement</th>
+                        <th scope="col" class="lb-num">Carryover</th>
+                        <th scope="col" class="lb-num">Adjustment</th>
+                        <th scope="col" class="lb-num">Total</th>
+                        <th scope="col" class="lb-num">Used</th>
+                        <th scope="col" class="lb-num">Pending</th>
+                        <th scope="col" class="lb-num">Available</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="lb-body">
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr data-id="@r.EmployeeId-@r.LeaveTypeId" data-employee="@r.EmployeeId" data-type="@r.LeaveTypeId" data-year="@r.BalanceYear"
+                            data-name="@r.FullName" data-no="@r.EmployeeNo" data-dept="@r.DepartmentName" data-role="@r.RoleLabel"
+                            data-type-name="@r.LeaveTypeName" data-search="@r.SearchText"
+                            data-entitlement="@r.EntitlementDays" data-carry="@r.CarryoverDays" data-adjust="@r.AdjustmentDays"
+                            data-max-carry="@r.MaxCarryoverDays" data-allow-adjust="@(r.AllowAdjustments ? "true" : "false")"
+                            data-used="@r.UsedDays" data-pending="@r.PendingDays">
+                            <td class="lb-employee">
+                                <span class="lc-name">@r.FullName</span>
+                                <span class="lb-sub">@r.EmployeeNo · @r.DepartmentName@(r.AccessRole == "Employee" ? "" : " · " + r.RoleLabel)</span>
+                            </td>
+                            <td>@r.LeaveTypeName</td>
+                            <td class="lb-num">@r.EntitlementDays</td>
+                            <td class="lb-num">@r.CarryoverDays</td>
+                            <td class="lb-num @(r.AdjustmentDays < 0 ? "lb-neg" : r.AdjustmentDays > 0 ? "lb-pos" : "")">@r.AdjustmentLabel</td>
+                            <td class="lb-num lb-strong">@r.TotalDays</td>
+                            <td class="lb-num">@r.UsedDays</td>
+                            <td class="lb-num">@r.PendingDays</td>
+                            <td class="lb-num lb-strong @(r.AvailableDays <= 0 ? "lb-neg" : "")">@r.AvailableDays</td>
+                            <td>
+                                <button type="button" class="lc-link" data-lb-action="edit" aria-label="Edit @r.FullName's @r.LeaveTypeName balance">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M4 20l1-4.2L16.6 4.2a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.2 19 4 20Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                                        <path d="M14.5 6.5l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                                    </svg>
+                                    Edit
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                    <tr id="lb-empty" class="admin-empty" hidden="@(Model.Rows.Count > 0)">
+                        <td colspan="10"><span id="lb-empty-text">No balances for @Model.Year yet. Use Create Missing Balances to add them.</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="admin-footnote">
+            * Available = Entitlement + Carryover + Adjustment − Used (Approved). Pending requests do not reserve days.
+            @(Model.CanManageHrAdmins
+                ? "Super Admin balances and your own balance are not listed here."
+                : "HR Admin and Super Admin balances, and your own balance, are maintained by a Super Admin.")
+        </p>
+    </section>
+</main>
+
+<!-- ========== Edit popup ========== -->
+<dialog id="lb-form-dialog" class="dash-dialog lc-dialog" data-testid="lb-form-dialog" aria-labelledby="lb-form-title">
+    <form id="lb-form" class="dash-dialog-card" novalidate autocomplete="off">
+        <header class="dash-dialog-head">
+            <h2 id="lb-form-title" class="dash-dialog-title">Edit leave balance</h2>
+            <button type="button" class="dash-dialog-close" data-lb-close aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </button>
+        </header>
+        <p id="lb-form-intro" class="dash-dialog-summary"></p>
+
+        <div class="lc-form-grid">
+            <div class="lc-field">
+                <label class="dash-label" for="lb-entitlement">Entitlement (days)</label>
+                <input id="lb-entitlement" class="lc-input" type="number" min="0" max="@LeaveBalanceRules.MaxDays" step="1" inputmode="numeric" data-testid="lb-entitlement" />
+            </div>
+            <div class="lc-field">
+                <label class="dash-label" for="lb-carry">Carryover (days)</label>
+                <input id="lb-carry" class="lc-input" type="number" min="0" step="1" inputmode="numeric" data-testid="lb-carry" />
+                <p id="lb-carry-hint" class="lc-hint"></p>
+            </div>
+            <div class="lc-field">
+                <label class="dash-label" for="lb-adjust">Signed adjustment (days)</label>
+                <input id="lb-adjust" class="lc-input" type="text" inputmode="numeric" maxlength="4" placeholder="e.g. +2 or -1" data-testid="lb-adjust" />
+                <p id="lb-adjust-hint" class="lc-hint"></p>
+            </div>
+            <div class="lc-field">
+                <span class="dash-label">New total</span>
+                <p id="lb-total" class="lb-total" aria-live="polite"></p>
+                <p id="lb-used-hint" class="lc-hint"></p>
+            </div>
+            <div class="lc-field lc-field--wide">
+                <label class="dash-label" for="lb-reason">Reason for the change</label>
+                <textarea id="lb-reason" class="lc-input lb-reason" rows="2" maxlength="@LeaveBalanceRules.MaxReasonLength" data-testid="lb-reason"
+                          placeholder="e.g. Approved carryover from last year per HR memo"></textarea>
+            </div>
+        </div>
+
+        <p class="lc-note">The change and its reason are recorded in the Audit Log.</p>
+        <p id="lb-form-error" class="dash-field-error" role="alert" hidden></p>
+
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-lb-close>Cancel</button>
+            <button id="lb-form-save" type="submit" class="dash-button" data-testid="lb-form-save">Save balance</button>
+        </footer>
+    </form>
+</dialog>
+
+<!-- ========== Create missing balances confirmation ========== -->
+<dialog id="lb-confirm-dialog" class="dash-dialog" data-testid="lb-confirm-dialog" aria-labelledby="lb-confirm-title">
+    <div class="dash-dialog-card">
+        <header class="dash-dialog-head">
+            <h2 id="lb-confirm-title" class="dash-dialog-title">Create missing balances</h2>
+        </header>
+        <p class="dash-dialog-summary">
+            @Model.MissingBalances missing balance@(Model.MissingBalances == 1 ? "" : "s") will be created for @Model.Year,
+            each with its leave type's default annual entitlement. You can edit them afterwards.
+        </p>
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-lb-close>Cancel</button>
+            <button id="lb-confirm-ok" type="button" class="dash-button" data-testid="lb-confirm-ok">Create</button>
+        </footer>
+    </div>
+</dialog>
+
+<div id="admin-toast" class="dash-toast" role="status" hidden></div>

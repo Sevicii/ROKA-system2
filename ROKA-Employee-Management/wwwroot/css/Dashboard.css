@@ -1039,6 +1039,41 @@ body {
     background: var(--roka-danger);
 }
 
+/* Access-denied notice (_AccessDeniedToast.cshtml): top of the screen, so it never covers a page's own toasts. */
+.dash-toast--top {
+    top: 1.25rem;
+    bottom: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-right: 0.75rem;
+}
+
+.dash-toast--top[hidden] {
+    display: none;
+}
+
+.dash-toast-title {
+    font-weight: 700;
+}
+
+.dash-toast-close {
+    margin-left: 0.5rem;
+    padding: 0 0.375rem;
+    font-size: 1.25rem;
+    line-height: 1;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: 0.25rem;
+    cursor: pointer;
+}
+
+.dash-toast-close:focus-visible {
+    outline: 0.125rem solid #fff;
+    outline-offset: 0.125rem;
+}
+
 .dash-table tbody tr {
     transition: opacity 0.25s ease;
 }

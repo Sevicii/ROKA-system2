@@ -62,7 +62,8 @@ namespace ROKA_Employee_Management.Data
                 reviewed_by            AS ReviewedBy,
                 reviewer_name          AS ReviewerName,
                 reviewed_at            AS ReviewedAt,
-                review_remarks         AS ReviewRemarks";
+                review_remarks         AS ReviewRemarks,
+                " + AttachmentRepository.HasAttachmentOverviewSql + @" AS HasAttachment";
 
         // =====================================================================
         // Reading
@@ -247,7 +248,8 @@ namespace ROKA_Employee_Management.Data
         /// Returns the new ids in segment order.
         /// </summary>
         public async Task<List<int>> InsertLeaveSegmentsAsync(int employeeId, int leaveTypeId, IReadOnlyList<Services.LeaveSegment> segments,
-                                                              decimal wagePerDay, string reason, int? reviewerId)
+                                                              decimal wagePerDay, string reason, int? reviewerId,
+                                                              StoredAttachment? attachment = null)
         {
             const string sql = @"
                 INSERT INTO leave_requests
@@ -277,6 +279,10 @@ namespace ROKA_Employee_Management.Data
                     LinkedId = ids.Count == 0 ? (int?)null : ids[0]
                 }, transaction));
             }
+
+            // The file belongs to the first segment; the others link to it.
+            if (attachment != null)
+                await AttachmentRepository.InsertAsync(connection, transaction, ids[0], attachment);
 
             await transaction.CommitAsync();
             return ids;

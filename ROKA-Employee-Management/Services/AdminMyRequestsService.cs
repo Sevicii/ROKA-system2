@@ -16,8 +16,8 @@ namespace ROKA_Employee_Management.Services
     ///     rules          balance and dates (R3), times (R4) and "no past dates" (R9) apply exactly as for
     ///                    Employees and Managers. Nothing is duplicated here.
     /// R38 Independent    The request is saved Pending with NO reviewer (RequestService R5 never gives an
-    ///     review         Admin a Manager), so it is never routed down to Manager review. Another Admin or
-    ///                    Super Admin has to decide it; the requester never decides their own request.
+    ///     review         Admin a Manager), so it is never routed down to Manager review. Only a Super Admin
+    ///                    (never the requester) decides HR Admin and Super Admin requests (AdminService R11).
     /// R39 Read only      Saved requests cannot be edited or deleted here, not even while Pending (workflow
     ///                    section 2). A mistake is fixed by filing a new request. This page only reads and files.
     ///
@@ -48,7 +48,7 @@ namespace ROKA_Employee_Management.Services
             var all = await _requests.GetMyRequestsAsync(adminId);                   // R35
             var balances = await _requests.GetLeaveBalancesAsync(adminId, year);
             var leaveTypes = await _requests.GetActiveLeaveTypesAsync();
-            var stats = await _admin.GetStatsAsync();                                // only for the notification bell
+            var stats = await _admin.GetStatsAsync(adminId);                                // only for the notification bell
 
             // Only leave types an Admin can still request count as "remaining".
             var activeIds = leaveTypes.Select(t => t.Id).ToHashSet();
@@ -83,8 +83,8 @@ namespace ROKA_Employee_Management.Services
         public async Task<RequestResult> SubmitAsync(int adminId, string? requestType, NewRequestInput input)
         {
             var admin = await _requests.GetRequesterAsync(adminId);                  // R36
-            if (admin == null || admin.AccessRole != "Admin")
-                return RequestResult.Forbidden("Only an Admin can do this.");
+            if (admin == null || !Roles.IsAdmin(admin.AccessRole))
+                return RequestResult.Forbidden("Only an HR Admin or Super Admin can do this.");
 
             if (requestType != RequestTypes.Leave && requestType != RequestTypes.Overtime && requestType != RequestTypes.Undertime)
                 return RequestResult.Invalid("Choose a request type.");
@@ -93,7 +93,7 @@ namespace ROKA_Employee_Management.Services
 
             // RequestService words the message for "an Admin"; for an Admin's own request it is "another" one.
             return result.Ok
-                ? result with { Message = result.Message.Replace("reviewed by an Admin.", "reviewed by another Admin or Super Admin.") }
+                ? result with { Message = result.Message.Replace("reviewed by an Admin.", "reviewed by a Super Admin.") }
                 : result;
         }
 
@@ -109,11 +109,12 @@ namespace ROKA_Employee_Management.Services
             string reviewer;
             if (decided) reviewer = r.ReviewerName ?? "—";
             else if (!string.IsNullOrEmpty(r.AssignedReviewerName)) reviewer = r.AssignedReviewerName;
-            else reviewer = "Waiting for another Admin or Super Admin";
+            else reviewer = "Waiting for a Super Admin";
 
             return new MyRequestRow
             {
                 RequestId = RequestKeys.Format(r.RequestType, r.RequestId),
+                AttachmentLeaveId = r.HasAttachment ? r.RequestId : null,
                 Type = r.RequestType,
                 LeaveTypeName = r.IsLeave ? (r.LeaveTypeName ?? string.Empty) : string.Empty,
                 DateAndDuration = DescribeCompact(r),

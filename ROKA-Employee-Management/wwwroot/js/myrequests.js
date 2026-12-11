@@ -144,16 +144,23 @@
     const antiForgeryToken = () =>
         document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
 
+    function toFormData(values) {
+        const data = new FormData();
+        Object.entries(values).forEach(([key, value]) => data.append(key, value));
+        return data;
+    }
+
     async function post(url, values) {
+        const hasFile = Object.values(values).some(value => value instanceof File);
         let response;
         try {
             response = await fetch(url, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                    'RequestVerificationToken': antiForgeryToken()
-                },
-                body: new URLSearchParams(values)
+                // A file goes as multipart (the browser sets the boundary); everything else url-encoded.
+                headers: hasFile
+                    ? { 'RequestVerificationToken': antiForgeryToken() }
+                    : { 'Content-Type': 'application/x-www-form-urlencoded', 'RequestVerificationToken': antiForgeryToken() },
+                body: hasFile ? toFormData(values) : new URLSearchParams(values)
             });
         } catch {
             return { ok: false, status: 0, message: 'Could not reach the server. Check your connection and try again.' };
@@ -280,6 +287,8 @@
     const startLabel = byId('mr-start-label');
     const endLabel = byId('mr-end-label');
     const reasonInput = byId('mr-reason');
+    const attachmentWrap = byId('mr-attachment-wrap');
+    const attachmentInput = byId('mr-attachment');
     const estimate = byId('mr-estimate');
 
     const minDate = dialog.dataset.minDate || '';
@@ -293,6 +302,7 @@
     function applyType() {
         const leave = isLeave();
         leaveWrap.hidden = !leave;
+        if (attachmentWrap) attachmentWrap.hidden = !leave;      // attachments are for leave only (R10)
 
         const kind = leave ? 'date' : 'datetime-local';
         const min = leave ? minDate : minDateTime;
@@ -382,6 +392,7 @@
         typeSelect.value = 'Leave';
         leaveSelect.value = '';
         reasonInput.value = '';
+        if (attachmentInput) { attachmentInput.value = ''; attachmentInput.dispatchEvent(new Event('change')); }
         applyType();
         dialog.showModal();
         typeSelect.focus();
@@ -416,8 +427,16 @@
         if (!reason) return { error: ['Enter a reason.', reasonInput] };
         if (reason.length > 1000) return { error: ['The reason can be at most 1000 characters.', reasonInput] };
 
+        const file = type === 'Leave' ? attachmentInput?.files?.[0] : null;
+        if (file) {
+            if (!/\.(pdf|jpe?g|png)$/i.test(file.name)) return { error: ['Attach a PDF, JPG or PNG file.', attachmentInput] };
+            if (file.size === 0) return { error: ['The attached file is empty.', attachmentInput] };
+            if (file.size > 5 * 1024 * 1024) return { error: ['The attachment can be at most 5 MB.', attachmentInput] };
+        }
+
         const values = { type, start: startInput.value, end: endInput.value, reason };
         if (type === 'Leave') values.leaveTypeId = leaveSelect.value;
+        if (file) values.attachment = file;
         return { value: values };
     }
 

@@ -8,8 +8,34 @@ public static class TestSettings
 {
     public static string BaseUrl => Get("ELOMS_BASE_URL", "http://localhost:5056").TrimEnd('/');
 
+    /// <summary>
+    /// ELOMS_DB (environment variable or test.runsettings), otherwise the web project's
+    /// User Secrets ("ConnectionStrings:DefaultConnection"), so the password lives in one place
+    /// and is never committed.
+    /// </summary>
     public static string ConnectionString =>
-        Get("ELOMS_DB", "Server=localhost;Port=3306;Database=roka_ems;User=root;Password=ROKA123!");
+        NullIfEmpty(Get("ELOMS_DB", ""))
+        ?? WebProjectUserSecret("ConnectionStrings:DefaultConnection")
+        ?? throw new InvalidOperationException(
+            "No database connection string. Set it once with (from the web project folder): " +
+            "dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" \"Server=localhost;Port=3306;Database=roka_ems;User=root;Password=...\" " +
+            "or set the ELOMS_DB environment variable.");
+
+    // Same id as <UserSecretsId> in ROKA-Employee-Management.csproj.
+    private const string WebUserSecretsId = "roka-employee-management-7f3c2a91";
+
+    /// <summary>Reads one key from the web project's secrets.json (Windows: %APPDATA%\Microsoft\UserSecrets\{id}).</summary>
+    private static string? WebProjectUserSecret(string key)
+    {
+        var root = OperatingSystem.IsWindows()
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft", "UserSecrets")
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".microsoft", "usersecrets");
+        var file = Path.Combine(root, WebUserSecretsId, "secrets.json");
+        if (!File.Exists(file)) return null;
+
+        using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
+        return json.RootElement.TryGetProperty(key, out var value) ? NullIfEmpty(value.GetString() ?? "") : null;
+    }
 
     public static bool Headless => !string.Equals(Get("ELOMS_HEADLESS", "true"), "false", StringComparison.OrdinalIgnoreCase);
 

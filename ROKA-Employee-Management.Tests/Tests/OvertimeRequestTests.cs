@@ -64,7 +64,7 @@ public class OvertimeRequestTests : EmployeeTestBase
     public async Task TC_06_SubmitValidOvertime_SavedAsPendingWith120Minutes()
     {
         await SubmitAndVerifySavedAsync(
-            new DateTime(2026, 12, 21, 18, 0, 0), new DateTime(2026, 12, 21, 20, 0, 0),
+            TestDates.At(7, 18), TestDates.At(7, 20),
             "Month-end report preparation",
             expectedInterval: "18:00 – 20:00", expectedDuration: "2 hrs / 120 mins", expectedMinutes: 120);
     }
@@ -75,7 +75,7 @@ public class OvertimeRequestTests : EmployeeTestBase
     public async Task TC_07_OvertimeDuration_IsCalculatedToTheMinute()
     {
         await SubmitAndVerifySavedAsync(
-            new DateTime(2026, 12, 22, 18, 0, 0), new DateTime(2026, 12, 22, 19, 45, 0),
+            TestDates.At(8, 18), TestDates.At(8, 19, 45),
             "Server maintenance support",
             expectedInterval: "18:00 – 19:45", expectedDuration: "1.75 hrs / 105 mins", expectedMinutes: 105);
     }
@@ -85,11 +85,11 @@ public class OvertimeRequestTests : EmployeeTestBase
     [Description("TC-08: Submit overtime with an end time earlier than the start time. Expected: rejected; nothing saved.")]
     public async Task TC_08_OvertimeEndBeforeStart_IsRejected()
     {
-        var day = new DateOnly(2026, 12, 23);
+        var day = TestDates.Day(9);
         var overtimePage = await OpenOvertimeFormAsync();
 
         // Step 2: Enter start 20:00, end 18:00 and a reason.
-        await overtimePage.FillAsync(new DateTime(2026, 12, 23, 20, 0, 0), new DateTime(2026, 12, 23, 18, 0, 0), "Deadline work");
+        await overtimePage.FillAsync(TestDates.At(9, 20), TestDates.At(9, 18), "Deadline work");
 
         // Step 3: Attempt to submit; message says the end must be later than the start.
         await overtimePage.SubmitAsync();
@@ -97,7 +97,7 @@ public class OvertimeRequestTests : EmployeeTestBase
             new Regex("end (time )?must be (after|later than) the start", RegexOptions.IgnoreCase));
         await Expect(overtimePage.SuccessNotice).ToHaveCountAsync(0);
 
-        // Step 4: Open My Requests; no overtime request for 23 Dec 2026 exists.
+        // Step 4: Open My Requests; no overtime request for that day exists.
         await overtimePage.Navigation.OpenOvertimeRequestsAsync();
         await Expect(overtimePage.RowsStartingOn(day)).ToHaveCountAsync(0);
         Assert.That(await TestDatabase.GetTimeRequestsAsync(RequestKind.Overtime, day), Is.Empty);
@@ -108,11 +108,11 @@ public class OvertimeRequestTests : EmployeeTestBase
     [Description("TC-09: Submit overtime with a blank reason. Expected: required-field validation appears; nothing saved.")]
     public async Task TC_09_OvertimeWithBlankReason_IsRejected()
     {
-        var day = new DateOnly(2026, 12, 24);
+        var day = TestDates.Day(10);
         var overtimePage = await OpenOvertimeFormAsync();
 
         // Step 2: Enter the interval and leave the reason blank.
-        await overtimePage.FillAsync(new DateTime(2026, 12, 24, 18, 0, 0), new DateTime(2026, 12, 24, 20, 0, 0), "");
+        await overtimePage.FillAsync(TestDates.At(10, 18), TestDates.At(10, 20), "");
         await Expect(overtimePage.ReasonInput).ToHaveValueAsync("");
 
         // Step 3: Attempt to submit; required-field validation appears on the reason; submission blocked.
@@ -123,7 +123,7 @@ public class OvertimeRequestTests : EmployeeTestBase
         await Expect(overtimePage.SuccessNotice).ToHaveCountAsync(0);
         Assert.That(Page.Url, Is.EqualTo(urlBefore), "The form must not be sent while the reason is blank.");
 
-        // Step 4: Open My Requests; no overtime request for 24 Dec 2026 exists.
+        // Step 4: Open My Requests; no overtime request for that day exists.
         await overtimePage.Navigation.OpenOvertimeRequestsAsync();
         await Expect(overtimePage.RowsStartingOn(day)).ToHaveCountAsync(0);
         Assert.That(await TestDatabase.GetTimeRequestsAsync(RequestKind.Overtime, day), Is.Empty);
@@ -135,8 +135,8 @@ public class OvertimeRequestTests : EmployeeTestBase
     public async Task TC_10_OvertimeCrossingMidnight_SavedWith240Minutes()
     {
         await SubmitAndVerifySavedAsync(
-            new DateTime(2026, 12, 28, 22, 0, 0), new DateTime(2026, 12, 29, 2, 0, 0),
+            TestDates.At(11, 22), TestDates.At(12, 2),
             "Overnight system migration",
-            expectedInterval: "22:00 – Dec 29, 2026 02:00", expectedDuration: "4 hrs / 240 mins", expectedMinutes: 240);
+            expectedInterval: $"22:00 – {TestDates.Show(TestDates.Day(12))} 02:00", expectedDuration: "4 hrs / 240 mins", expectedMinutes: 240);
     }
 }

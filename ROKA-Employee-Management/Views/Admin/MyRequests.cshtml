@@ -4,7 +4,7 @@
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
     ViewData["Title"] = "My Requests";
     // The line break is kept by myrequests.css (white-space: pre-line); without the css it is just a space.
-    ViewData["Subtitle"] = "HR Admin · Personal Leave, Overtime &\nUndertime Applications (Peer Admin / Super Admin Review)";
+    ViewData["Subtitle"] = "Personal Leave, Overtime &\nUndertime Applications (Super Admin Review)";
     ViewData["ActiveNav"] = "myrequests";
     ViewData["SearchPlaceholder"] = "Search requests, history...";
     ViewData["HasNotifications"] = Model.HasNotifications;
@@ -136,6 +136,7 @@
                             data-date="@r.DateAndDuration" data-reason="@r.Reason" data-submitted="@r.SubmittedOn"
                             data-reviewer-label="@r.ReviewerLabel" data-reviewed-by="@r.ReviewedBy" data-reviewed-on="@r.ReviewedOn"
                             data-remarks="@r.ReviewRemarks" data-search="@r.SearchText"
+                            data-attachment-url="@(r.AttachmentLeaveId is int attId ? Url.Action("Leave", "Attachments", new { id = attId }) : null)"
                             hidden="@(r.StatusKey != "pending")">
                             <td class="mr-id">@r.RequestId</td>
                             <td>@r.Type</td>
@@ -160,7 +161,7 @@
             </table>
         </div>
 
-        <p class="admin-footnote">* Saved requests remain read-only, including while Pending. Personal requests require another eligible HR Admin or Super Admin (no self-approve).</p>
+        <p class="admin-footnote">* Saved requests remain read-only, including while Pending. Personal requests are decided by a Super Admin, never by the requester.</p>
     </section>
 </main>
 
@@ -174,7 +175,7 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
             </button>
         </header>
-        <p class="dash-dialog-summary">Your request is reviewed by another HR Admin or Super Admin, never by a Manager.</p>
+        <p class="dash-dialog-summary">Your request is reviewed by a Super Admin (never by you or a Manager).</p>
 
         <div class="mr-form-grid">
             <div class="mr-field">
@@ -207,6 +208,12 @@
             </div>
 
             <p id="mr-estimate" class="mr-estimate" data-testid="mr-estimate" aria-live="polite">Select dates to calculate the duration.</p>
+
+            <div id="mr-attachment-wrap" class="mr-field mr-field--wide">
+                <label class="dash-label" for="mr-attachment">File attachment (optional)</label>
+                <input id="mr-attachment" class="mr-input" type="file" accept="@AttachmentRules.Accept" aria-describedby="mr-attachment-note" data-attachment-input data-testid="mr-attachment" />
+                <small id="mr-attachment-note" class="field-hint">One PDF, JPG or PNG file, up to 5 MB.</small>
+            </div>
 
             <div class="mr-field mr-field--wide">
                 <label class="dash-label" for="mr-reason">Reason</label>
@@ -244,6 +251,10 @@
             <div class="dash-details-wide"><dt>Reason</dt><dd id="mr-view-reason"></dd></div>
             <div id="mr-view-remarks-wrap" class="dash-details-wide" hidden>
                 <dt>Reviewer's remarks</dt><dd id="mr-view-remarks" data-testid="mr-view-remarks"></dd>
+            </div>
+            @* Filled by site.js from the row's data-attachment-url (leave requests with a file only). *@
+            <div class="dash-details-wide" data-attachment-slot hidden>
+                <dt>Attachment</dt><dd><a href="#" data-attachment-link data-testid="mr-view-attachment">Download attachment</a></dd>
             </div>
         </dl>
 

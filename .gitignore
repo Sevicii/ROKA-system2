@@ -361,3 +361,5 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Leave request attachments uploaded while running the app (AttachmentService, Attachments:Path)
+ROKA-Employee-Management/App_Data/attachments/

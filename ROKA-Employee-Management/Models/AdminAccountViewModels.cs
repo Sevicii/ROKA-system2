@@ -23,7 +23,17 @@ public class AdminAccountsViewModel
 
     public int ActiveManagers { get; set; }
     public int ActiveEmployees { get; set; }
-    public int ActiveStaff => ActiveManagers + ActiveEmployees;
+    public int ActiveStaff => ActiveManagers + ActiveEmployees + ActiveHrAdmins;
+
+    /// <summary>Active HR Admin accounts. Always 0 for an HR Admin viewer (HR Admins are only listed for a Super Admin).</summary>
+    public int ActiveHrAdmins { get; set; }
+
+    /// <summary>
+    /// True when the person viewing the page is a Super Admin. Only then does the page offer
+    /// the "HR Admin" role, the HR Admins filter tab and HR Admin rows (workflow section 12).
+    /// The server checks the same rule again on every save (AdminAccountService R15).
+    /// </summary>
+    public bool CanManageHrAdmins { get; set; }
 
     /// <summary>Employees and Managers who cannot log in (record or login is Inactive).</summary>
     public int InactiveAccounts { get; set; }
@@ -78,7 +88,8 @@ public class AccountRow
     public bool IsActive => EmploymentStatus == "Active" && AccountStatus == "Active";
     public string StatusLabel => IsActive ? "Active" : "Inactive";
 
-    public bool IsProtectedRole => AccessRole != "Employee" && AccessRole != "Manager";
+    /// <summary>"Employee", "Manager" or "HR Admin" (the stored value "Admin" is shown as HR Admin).</summary>
+    public string RoleLabel => ROKA_Employee_Management.Services.Roles.Label(AccessRole);
 
     /// <summary>"Engineering · Fallback: Engineering" for a Manager, "Engineering · Mgr: Alex Mercer" for an Employee.</summary>
     public string DepartmentAndManager
@@ -86,6 +97,8 @@ public class AccountRow
         get
         {
             const string dot = " · ";
+            if (AccessRole == ROKA_Employee_Management.Services.Roles.HrAdmin)
+                return DepartmentName + dot + "HR Admin";
             if (AccessRole == "Manager")
                 return string.IsNullOrWhiteSpace(FallbackForNames) ? DepartmentName : DepartmentName + dot + "Fallback: " + FallbackForNames;
             return string.IsNullOrWhiteSpace(ManagerName) ? DepartmentName + dot + "No manager" : DepartmentName + dot + "Mgr: " + ManagerName;
@@ -108,7 +121,7 @@ public class AccountRow
     /// <summary>Lower-case text the search box looks in.</summary>
     public string SearchText => string.Join(' ', new[]
     {
-        FullName, Email, EmployeeNo, AccessRole, DepartmentName, ManagerName, JobTitle
+        FullName, Email, EmployeeNo, AccessRole, RoleLabel, DepartmentName, ManagerName, JobTitle
     }.Where(s => !string.IsNullOrEmpty(s))).ToLowerInvariant();
 }
 
@@ -131,6 +144,7 @@ public class AccountStats
 {
     public long ActiveManagers { get; set; }
     public long ActiveEmployees { get; set; }
+    public long ActiveHrAdmins { get; set; }
     public long InactiveAccounts { get; set; }
 }
 

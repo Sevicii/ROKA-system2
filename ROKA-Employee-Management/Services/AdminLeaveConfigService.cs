@@ -38,10 +38,10 @@ namespace ROKA_Employee_Management.Services
         // Page data (read only)
         // =====================================================================
 
-        public async Task<LeaveConfigViewModel> BuildPageAsync()
+        public async Task<LeaveConfigViewModel> BuildPageAsync(int adminId)
         {
             var rows = await _leave.GetLeaveTypesAsync();
-            var dashboard = await _admin.GetStatsAsync();   // only for the notification bell
+            var dashboard = await _admin.GetStatsAsync(adminId);   // only for the notification bell
 
             return new LeaveConfigViewModel
             {
@@ -141,8 +141,8 @@ namespace ROKA_Employee_Management.Services
         private async Task<RequestResult?> CheckAdminAsync(int adminId)
         {
             var admin = await _requests.GetRequesterAsync(adminId);
-            if (admin == null || admin.AccessRole != "Admin")
-                return RequestResult.Forbidden("Only an Admin can do this.");
+            if (admin == null || !Roles.IsAdmin(admin.AccessRole))
+                return RequestResult.Forbidden("Only an HR Admin or Super Admin can do this.");
             if (admin.EmploymentStatus != "Active" || admin.AccountStatus != "Active")
                 return RequestResult.Forbidden("Your account is inactive.");
             return null;

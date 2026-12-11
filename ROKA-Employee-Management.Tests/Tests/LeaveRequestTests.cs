@@ -25,17 +25,17 @@ public class LeaveRequestTests : EmployeeTestBase
 
     [Test, Order(1)]
     [Category("FR-01"), Category("Positive Testing"), Category("Business Rule Verification")]
-    [Description("TC-01: Submit a valid leave request (15–16 Dec 2026). Expected: saved as Pending; leave credits are not deducted.")]
+    [Description("TC-01: Submit a valid two-day leave request. Expected: saved as Pending; leave credits are not deducted.")]
     public async Task TC_01_SubmitValidLeaveRequest_SavedAsPendingWithoutDeductingCredits()
     {
-        var start = new DateOnly(2026, 12, 15);
-        var end = new DateOnly(2026, 12, 16);
+        var start = TestDates.Day(1);
+        var end = TestDates.Day(2);
 
         var leavePage = await OpenLeaveFormAsync();
 
         // Step 2: Select Vacation Leave; the remaining balance of 10 days is displayed.
         await leavePage.SelectLeaveTypeAsync(VacationLeave);
-        await Expect(leavePage.BalanceCard(VacationLeave, 2026)).ToContainTextAsync("10/10 Days Left");
+        await Expect(leavePage.BalanceCard(VacationLeave, start.Year)).ToContainTextAsync("10/10 Days Left");
 
         // Step 3: Enter dates and reason; values are accepted without validation errors.
         await leavePage.EnterDatesAsync(start, end);
@@ -47,15 +47,15 @@ public class LeaveRequestTests : EmployeeTestBase
         await Expect(leavePage.SuccessNotice).ToContainTextAsync("submitted");
         await Expect(leavePage.ValidationSummary).ToBeEmptyAsync();
 
-        // Step 5: Open My Requests; the request for 15–16 Dec 2026 is listed as Pending.
+        // Step 5: Open My Requests; the two-day request is listed as Pending.
         var rows = leavePage.RowsFor(start, end);
         await Expect(rows).ToHaveCountAsync(1);
         await Expect(leavePage.Row(rows).Status).ToHaveTextAsync("Pending");
 
         // Step 6: Dashboard Vacation Leave remaining balance is still 10 days.
         var dashboard = await leavePage.Navigation.OpenDashboardAsync();
-        Assert.That(await dashboard.GetRemainingDaysAsync(VacationLeave, 2026), Is.EqualTo(10),
-            "Remaining Vacation Leave (2026) on the dashboard must not change when a request is only Pending.");
+        Assert.That(await dashboard.GetRemainingDaysAsync(VacationLeave, start.Year), Is.EqualTo(10),
+            $"Remaining Vacation Leave ({start.Year}) on the dashboard must not change when a request is only Pending.");
 
         // Stored record: one Pending request, credits not deducted.
         var stored = await TestDatabase.GetLeaveRequestsAsync(start, end);
@@ -63,7 +63,7 @@ public class LeaveRequestTests : EmployeeTestBase
         {
             Assert.That(stored, Has.Count.EqualTo(1));
             Assert.That(stored[0].Status, Is.EqualTo("Pending"));
-            Assert.That(await TestDatabase.GetRemainingVacationLeaveAsync(2026), Is.EqualTo(10));
+            Assert.That(await TestDatabase.GetRemainingVacationLeaveAsync(start.Year), Is.EqualTo(10));
         }
     }
 
@@ -72,8 +72,8 @@ public class LeaveRequestTests : EmployeeTestBase
     [Description("TC-02: Submit leave with the end date one day before the start date. Expected: rejected; no leave request is saved.")]
     public async Task TC_02_LeaveEndDateBeforeStartDate_IsRejected()
     {
-        var start = new DateOnly(2026, 12, 28);
-        var end = new DateOnly(2026, 12, 27);
+        var start = TestDates.Day(14);
+        var end = TestDates.Day(13);
 
         var leavePage = await OpenLeaveFormAsync();
 
@@ -86,11 +86,11 @@ public class LeaveRequestTests : EmployeeTestBase
             new Regex("end date cannot be (before|earlier than) the start date", RegexOptions.IgnoreCase));
         await Expect(leavePage.SuccessNotice).ToHaveCountAsync(0);
 
-        // Step 4: Open My Requests; no leave request for 27–28 Dec 2026 exists.
+        // Step 4: Open My Requests; no leave request for those two days exists.
         await leavePage.Navigation.OpenLeaveRequestsAsync();
         await Expect(leavePage.RowsStartingOn(start)).ToHaveCountAsync(0);
         await Expect(leavePage.RowsStartingOn(end)).ToHaveCountAsync(0);
-        Assert.That(await TestDatabase.GetLeaveRequestsAsync(end, start), Is.Empty, "No leave request may be stored for 27–28 Dec 2026.");
+        Assert.That(await TestDatabase.GetLeaveRequestsAsync(end, start), Is.Empty, $"No leave request may be stored for {TestDates.Show(end)} – {TestDates.Show(start)}.");
     }
 
     [Test, Order(3)]
@@ -98,7 +98,7 @@ public class LeaveRequestTests : EmployeeTestBase
     [Description("TC-03: Submit a one-day leave request (start = end). Expected: 1 requested day; allowance 800.00.")]
     public async Task TC_03_OneDayLeave_CountsOneDayAndAllowanceOf800()
     {
-        var day = new DateOnly(2026, 12, 14);
+        var day = TestDates.Day(0);
 
         var leavePage = await OpenLeaveFormAsync();
 
@@ -115,7 +115,7 @@ public class LeaveRequestTests : EmployeeTestBase
         await Expect(rows).ToHaveCountAsync(1);
         var row = leavePage.Row(rows);
         await Expect(row.Status).ToHaveTextAsync("Pending");
-        await Expect(row.DatesOrInterval).ToHaveTextAsync("Dec 14, 2026 – Dec 14, 2026 (1 day)");
+        await Expect(row.DatesOrInterval).ToHaveTextAsync($"{TestDates.Show(day)} – {TestDates.Show(day)} (1 day)");
         await Expect(row.AllowanceOrDuration).ToHaveTextAsync(new Regex(@"^₱\s?800\.00$"));
 
         var stored = (await TestDatabase.GetLeaveRequestsAsync(day, day)).Single();
@@ -130,11 +130,11 @@ public class LeaveRequestTests : EmployeeTestBase
 
     [Test, Order(4)]
     [Category("FR-03"), Category("FR-04"), Category("Data Verification")]
-    [Description("TC-04: Submit leave from Thursday to Sunday (17–20 Dec 2026). Expected: 4 requested days; allowance 3,200.00.")]
+    [Description("TC-04: Submit leave from Thursday to Sunday. Expected: 4 requested days; allowance 3,200.00.")]
     public async Task TC_04_LeaveSpanningWeekend_CountsAllCalendarDays()
     {
-        var start = new DateOnly(2026, 12, 17); // Thursday
-        var end = new DateOnly(2026, 12, 20);   // Sunday
+        var start = TestDates.Day(3); // Thursday
+        var end = TestDates.Day(6);   // Sunday
         Assert.That(start.DayOfWeek, Is.EqualTo(DayOfWeek.Thursday));
         Assert.That(end.DayOfWeek, Is.EqualTo(DayOfWeek.Sunday));
 
@@ -153,7 +153,7 @@ public class LeaveRequestTests : EmployeeTestBase
         await Expect(rows).ToHaveCountAsync(1);
         var row = leavePage.Row(rows);
         await Expect(row.Status).ToHaveTextAsync("Pending");
-        await Expect(row.DatesOrInterval).ToHaveTextAsync("Dec 17, 2026 – Dec 20, 2026 (4 days)");
+        await Expect(row.DatesOrInterval).ToHaveTextAsync($"{TestDates.Show(start)} – {TestDates.Show(end)} (4 days)");
         await Expect(row.AllowanceOrDuration).ToHaveTextAsync(new Regex(@"^₱\s?3,200\.00$"));
 
         var stored = (await TestDatabase.GetLeaveRequestsAsync(start, end)).Single();
@@ -166,13 +166,13 @@ public class LeaveRequestTests : EmployeeTestBase
 
     [Test, Order(5)]
     [Category("FR-05"), Category("Boundary Value Analysis"), Category("Business Rule Verification")]
-    [Description("TC-05: Submit leave from 30 Dec 2026 to 2 Jan 2027. Expected: two linked Pending segments of 2 days each, one per year.")]
+    [Description("TC-05: Submit leave from 30 Dec to 2 Jan of the next year. Expected: two linked Pending segments of 2 days each, one per year.")]
     public async Task TC_05_LeaveCrossingDecember31_IsSplitIntoTwoLinkedSegments()
     {
-        var start = new DateOnly(2026, 12, 30);
-        var end = new DateOnly(2027, 1, 2);
-        var firstSegmentEnd = new DateOnly(2026, 12, 31);
-        var secondSegmentStart = new DateOnly(2027, 1, 1);
+        var start = TestDates.YearEndStart;
+        var end = TestDates.YearEndEnd;
+        var firstSegmentEnd = new DateOnly(TestDates.YearEndYear, 12, 31);
+        var secondSegmentStart = new DateOnly(TestDates.YearEndYear + 1, 1, 1);
 
         var leavePage = await OpenLeaveFormAsync();
 
@@ -184,7 +184,7 @@ public class LeaveRequestTests : EmployeeTestBase
         await Expect(leavePage.ValidationSummary).ToBeEmptyAsync();
         await Expect(leavePage.SuccessNotice).ToContainTextAsync("submitted");
 
-        // Step 4: Two Pending leave requests are listed: 30–31 Dec 2026 and 1–2 Jan 2027.
+        // Step 4: Two Pending leave requests are listed: 30–31 Dec and 1–2 Jan.
         await Expect(leavePage.RowsFor(start, end)).ToHaveCountAsync(0);
         var first = leavePage.Row(leavePage.RowsFor(start, firstSegmentEnd));
         var second = leavePage.Row(leavePage.RowsFor(secondSegmentStart, end));
@@ -193,7 +193,7 @@ public class LeaveRequestTests : EmployeeTestBase
         await Expect(first.Status).ToHaveTextAsync("Pending");
         await Expect(second.Status).ToHaveTextAsync("Pending");
 
-        // Step 5: Each segment shows 2 days and an allowance of 1,600.00; balance years 2026 and 2027.
+        // Step 5: Each segment shows 2 days and an allowance of 1,600.00; one balance year each.
         await Expect(first.DatesOrInterval).ToContainTextAsync("(2 days)");
         await Expect(second.DatesOrInterval).ToContainTextAsync("(2 days)");
         await Expect(first.AllowanceOrDuration).ToHaveTextAsync(new Regex(@"^₱\s?1,600\.00$"));
@@ -206,8 +206,8 @@ public class LeaveRequestTests : EmployeeTestBase
         {
             Assert.That((DateOnly.FromDateTime(dec.StartDate), DateOnly.FromDateTime(dec.EndDate)), Is.EqualTo((start, firstSegmentEnd)));
             Assert.That((DateOnly.FromDateTime(jan.StartDate), DateOnly.FromDateTime(jan.EndDate)), Is.EqualTo((secondSegmentStart, end)));
-            Assert.That(dec.BalanceYear, Is.EqualTo(2026));
-            Assert.That(jan.BalanceYear, Is.EqualTo(2027));
+            Assert.That(dec.BalanceYear, Is.EqualTo(TestDates.YearEndYear));
+            Assert.That(jan.BalanceYear, Is.EqualTo(TestDates.YearEndYear + 1));
             Assert.That(dec.RequestedDays, Is.EqualTo(2));
             Assert.That(jan.RequestedDays, Is.EqualTo(2));
             Assert.That(dec.Allowance, Is.EqualTo(1600.00m));
@@ -215,7 +215,7 @@ public class LeaveRequestTests : EmployeeTestBase
             Assert.That(dec.Status, Is.EqualTo("Pending"));
             Assert.That(jan.Status, Is.EqualTo("Pending"));
 
-            // Step 6: The 1–2 Jan 2027 segment is linked to the 30–31 Dec 2026 segment.
+            // Step 6: The 1–2 Jan segment is linked to the 30–31 Dec segment.
             Assert.That(jan.LinkedLeaveRequestId, Is.EqualTo(dec.Id), "The January segment must link to the December segment.");
             Assert.That(dec.LinkedLeaveRequestId, Is.Null, "The first segment is the original request (no link).");
         }

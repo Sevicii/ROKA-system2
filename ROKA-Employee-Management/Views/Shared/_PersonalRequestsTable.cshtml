@@ -30,7 +30,8 @@
                 data-submitted="@r.SubmittedAt.ToString("MMM d, yyyy h:mm tt")" data-reviewer="@r.ReviewerName"
                 data-reviewed="@r.ReviewedAt?.ToString("MMM d, yyyy h:mm tt")" data-remarks="@r.ReviewRemarks" data-leave-type="@r.LeaveTypeName" data-leave-type-id="@r.LeaveTypeId"
                 data-start="@(isLeave ? r.StartAt.ToString("yyyy-MM-dd") : r.StartAt.ToString("yyyy-MM-ddTHH:mm"))"
-                data-end="@(isLeave ? r.EndAt.ToString("yyyy-MM-dd") : r.EndAt.ToString("yyyy-MM-ddTHH:mm"))" data-days="@r.RequestedDays" data-sort="@r.SubmittedAt.Ticks">
+                data-end="@(isLeave ? r.EndAt.ToString("yyyy-MM-dd") : r.EndAt.ToString("yyyy-MM-ddTHH:mm"))" data-days="@r.RequestedDays" data-sort="@r.SubmittedAt.Ticks"
+                data-attachment-url="@((r.HasAttachment ? r.RequestId : (int?)null) is int attId ? Url.Action("Leave", "Attachments", new { id = attId }) : null)">
                 <td><strong>@key</strong></td><td>@(Model.IsHistory ? r.RequestType : leave ? r.LeaveTypeName : r.StartAt.ToString("MMM d, yyyy"))</td>
                 <td>@(leave || Model.IsHistory ? date : interval)</td>
                 @if (leave) { <td class="portal-money">₱@Model.Allowances.GetValueOrDefault(r.RequestId).ToString("N2")</td> }

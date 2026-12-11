@@ -40,7 +40,8 @@
             {
                 var key = RequestKeys.Format(r.RequestType, r.RequestId);
                 var date = r.RequestType == RequestTypes.Leave ? $"{r.StartAt:MMM d, yyyy} – {r.EndAt:MMM d, yyyy} · {r.RequestedDays} days" : $"{r.StartAt:MMM d, yyyy HH:mm} – {r.EndAt:MMM d, yyyy HH:mm} · {(r.RequestedMinutes ?? 0) / 60m:0.#} hrs ({r.RequestedMinutes} mins)";
-                <tr data-request-id="@key" data-type="@r.RequestType" data-employee="@r.RequesterName" data-date="@date" data-reason="@r.Reason" data-status="@r.Status" data-remarks="@r.ReviewRemarks" data-sort="@r.SubmittedAt.Ticks">
+                <tr data-request-id="@key" data-type="@r.RequestType" data-employee="@r.RequesterName" data-date="@date" data-reason="@r.Reason" data-status="@r.Status" data-remarks="@r.ReviewRemarks" data-sort="@r.SubmittedAt.Ticks"
+                    data-attachment-url="@((r.HasAttachment ? r.RequestId : (int?)null) is int attId ? Url.Action("Leave", "Attachments", new { id = attId }) : null)">
                     <td><span class="employee-cell"><img src="~/images/icons/default_profile.png" alt="" />@r.RequesterName</span></td>
                     @if (dashboard || Model.Type == RequestTypes.Leave) { <td>@(dashboard ? r.RequestType : r.LeaveTypeName)</td> }
                     <td>@date</td><td class="dash-cell-reason">@r.Reason</td><td><span class="dash-status dash-status--@r.Status.ToString().ToLowerInvariant()">@r.Status</span></td>
@@ -58,7 +59,7 @@
     <form id="review-form" class="dash-dialog-card">
         <header class="dash-dialog-head"><h2 id="review-title" class="dash-dialog-title">Request details</h2><button type="button" class="dash-dialog-close" data-review-close aria-label="Close">×</button></header>
         <p id="review-summary" class="dash-dialog-summary"></p>
-        <dl id="review-details" class="dash-details"><div><dt>Request ID</dt><dd id="review-id"></dd></div><div><dt>Status</dt><dd id="review-status"></dd></div><div class="dash-details-wide"><dt>Dates &amp; Duration</dt><dd id="review-dates"></dd></div><div class="dash-details-wide"><dt>Reason</dt><dd id="review-reason"></dd></div><div class="dash-details-wide"><dt>Review remarks</dt><dd id="review-remarks"></dd></div></dl>
+        <dl id="review-details" class="dash-details"><div><dt>Request ID</dt><dd id="review-id"></dd></div><div><dt>Status</dt><dd id="review-status"></dd></div><div class="dash-details-wide"><dt>Dates &amp; Duration</dt><dd id="review-dates"></dd></div><div class="dash-details-wide"><dt>Reason</dt><dd id="review-reason"></dd></div><div class="dash-details-wide"><dt>Review remarks</dt><dd id="review-remarks"></dd></div><div class="dash-details-wide" data-attachment-slot hidden><dt>Attachment</dt><dd><a href="#" data-attachment-link data-testid="review-attachment">Download attachment</a></dd></div></dl>
         <div id="rejection-field" hidden><label class="dash-label" for="rejection-reason">Rejection reason *</label><textarea id="rejection-reason" class="dash-textarea" maxlength="1000" rows="4" placeholder="Enter a reason..." aria-describedby="rejection-help review-error"></textarea><small id="rejection-help" class="field-hint">Required. Whitespace-only reasons are not accepted.</small></div>
         <p id="review-error" class="dash-field-error" role="alert" hidden></p>
         <footer class="dash-dialog-actions"><button type="button" class="dash-button dash-button--ghost" data-review-close>Cancel</button><button id="review-submit" type="submit" class="dash-button">Confirm</button></footer>

@@ -36,8 +36,22 @@ namespace ROKA_Employee_Management.Data
         // Reading
         // =====================================================================
 
-        /// <summary>The four numbers behind the stat cards.</summary>
-        public async Task<AdminStats> GetStatsAsync()
+        /// <summary>
+        /// R11 Admin scope in SQL (twin of AdminService.IsInAdminScope; keep them the same).
+        /// Uses the view alias "v" and the parameter @ActorId (the administrator looking at the page).
+        ///   Employee / Manager requests     -> any HR Admin or Super Admin
+        ///   HR Admin / Super Admin requests -> Super Admins only
+        ///   Your own requests               -> never
+        /// </summary>
+        private const string AdminScopeSql = @"v.requester_id <> @ActorId
+                        AND (v.requester_role IN ('Employee', 'Manager')
+                             OR (v.requester_role IN ('Admin', 'Super Admin')
+                                 AND (SELECT sa.access_role FROM employees sa WHERE sa.employee_id = @ActorId) = 'Super Admin'))";
+
+        private static object Scope(int actorId) => new { ActorId = actorId };
+
+        /// <summary>The four numbers behind the stat cards (Pending count follows the actor's R11 scope).</summary>
+        public async Task<AdminStats> GetStatsAsync(int actorId)
         {
             var sql = @"
                 SELECT
@@ -45,7 +59,7 @@ namespace ROKA_Employee_Management.Data
                        FROM v_request_overview v
                        LEFT JOIN employees ar ON ar.employee_id = v.assigned_reviewer_id
                       WHERE v.status = 'Pending'
-                        AND v.requester_role IN ('Employee', 'Manager')
+                        AND " + AdminScopeSql + @"
                         AND (v.assigned_reviewer_id IS NULL
                              OR ar.access_role IN ('Admin', 'Super Admin'))) AS PendingAdminReview,
 
@@ -73,7 +87,7 @@ namespace ROKA_Employee_Management.Data
                         AND " + CoverageSql.EligibleManager("f", "fua") + @") AS CoveredTeams";
 
             using var connection = new MySqlConnection(_connectionString);
-            return await connection.QuerySingleAsync<AdminStats>(sql);
+            return await connection.QuerySingleAsync<AdminStats>(sql, Scope(actorId));
         }
 
         /// <summary>
@@ -108,7 +122,7 @@ namespace ROKA_Employee_Management.Data
         /// requests of employees who have no reviewer, either still unassigned or
         /// assigned to an Admin. Requests of Admins themselves are not included.
         /// </summary>
-        public async Task<List<RequestOverview>> GetAdminQueueAsync()
+        public async Task<List<RequestOverview>> GetAdminQueueAsync(int actorId)
         {
             const string sql = @"
                 SELECT v.request_type AS RequestType,
@@ -134,13 +148,13 @@ namespace ROKA_Employee_Management.Data
                 FROM v_request_overview v
                 LEFT JOIN employees ar ON ar.employee_id = v.assigned_reviewer_id
                 WHERE v.status = 'Pending'
-                  AND v.requester_role IN ('Employee', 'Manager')
+                  AND " + AdminScopeSql + @"
                   AND (v.assigned_reviewer_id IS NULL
                        OR ar.access_role IN ('Admin', 'Super Admin'))
                 ORDER BY v.submitted_at DESC, v.request_id DESC";
 
             using var connection = new MySqlConnection(_connectionString);
-            return (await connection.QueryAsync<RequestOverview>(sql)).ToList();
+            return (await connection.QueryAsync<RequestOverview>(sql, Scope(actorId))).ToList();
         }
 
         // =====================================================================
@@ -169,7 +183,8 @@ namespace ROKA_Employee_Management.Data
                        v.reviewed_by AS ReviewedBy,
                        v.reviewer_name AS ReviewerName,
                        v.reviewed_at AS ReviewedAt,
-                       v.review_remarks AS ReviewRemarks
+                       v.review_remarks AS ReviewRemarks,
+                       " + AttachmentRepository.HasAttachmentAliasVSql + @" AS HasAttachment
                 FROM v_request_overview v
                 JOIN employees e ON e.employee_id = v.requester_id
                 JOIN departments d ON d.department_id = e.department_id
@@ -180,38 +195,38 @@ namespace ROKA_Employee_Management.Data
         /// Every Pending request an Admin can claim or has claimed (same scope as
         /// GetAdminQueueAsync), newest first, with the requester's department.
         /// </summary>
-        public async Task<List<ReviewQueueRow>> GetPendingReviewQueueAsync()
+        public async Task<List<ReviewQueueRow>> GetPendingReviewQueueAsync(int actorId)
         {
             const string sql = ReviewQueueSelect + @"
                 WHERE v.status = 'Pending'
-                  AND v.requester_role IN ('Employee', 'Manager')
+                  AND " + AdminScopeSql + @"
                   AND (v.assigned_reviewer_id IS NULL
                        OR ar.access_role IN ('Admin', 'Super Admin'))
                 ORDER BY v.submitted_at DESC, v.request_id DESC";
 
             using var connection = new MySqlConnection(_connectionString);
-            return (await connection.QueryAsync<ReviewQueueRow>(sql)).ToList();
+            return (await connection.QueryAsync<ReviewQueueRow>(sql, Scope(actorId))).ToList();
         }
 
         /// <summary>
         /// The most recent Approved / Rejected requests that an Admin decided
         /// (decisions of Managers are not part of this page), newest decision first.
         /// </summary>
-        public async Task<List<ReviewQueueRow>> GetDecidedReviewQueueAsync(int limit)
+        public async Task<List<ReviewQueueRow>> GetDecidedReviewQueueAsync(int actorId, int limit)
         {
             const string sql = ReviewQueueSelect + @"
                 WHERE v.status IN ('Approved', 'Rejected')
-                  AND v.requester_role IN ('Employee', 'Manager')
+                  AND " + AdminScopeSql + @"
                   AND rv.access_role IN ('Admin', 'Super Admin')
                 ORDER BY v.reviewed_at DESC, v.request_id DESC
                 LIMIT @Limit";
 
             using var connection = new MySqlConnection(_connectionString);
-            return (await connection.QueryAsync<ReviewQueueRow>(sql, new { Limit = limit })).ToList();
+            return (await connection.QueryAsync<ReviewQueueRow>(sql, new { Limit = limit, ActorId = actorId })).ToList();
         }
 
         /// <summary>The numbers behind the four stat cards of the Admin Review Queue page.</summary>
-        public async Task<ReviewQueueStats> GetReviewQueueStatsAsync()
+        public async Task<ReviewQueueStats> GetReviewQueueStatsAsync(int actorId)
         {
             const string sql = @"
                 SELECT
@@ -219,7 +234,8 @@ namespace ROKA_Employee_Management.Data
                        FROM v_request_overview v
                        LEFT JOIN employees ar ON ar.employee_id = v.assigned_reviewer_id
                       WHERE v.status = 'Pending'
-                        AND v.requester_role = 'Manager'
+                        AND v.requester_role IN ('Manager', 'Admin', 'Super Admin')
+                        AND " + AdminScopeSql + @"
                         AND (v.assigned_reviewer_id IS NULL
                              OR ar.access_role IN ('Admin', 'Super Admin'))) AS PendingManager,
 
@@ -228,6 +244,7 @@ namespace ROKA_Employee_Management.Data
                        LEFT JOIN employees ar ON ar.employee_id = v.assigned_reviewer_id
                       WHERE v.status = 'Pending'
                         AND v.requester_role = 'Employee'
+                        AND v.requester_id <> @ActorId
                         AND (v.assigned_reviewer_id IS NULL
                              OR ar.access_role IN ('Admin', 'Super Admin'))) AS PendingUncovered,
 
@@ -235,14 +252,14 @@ namespace ROKA_Employee_Management.Data
                        FROM v_request_overview v
                        JOIN employees rv ON rv.employee_id = v.reviewed_by
                       WHERE v.status IN ('Approved', 'Rejected')
-                        AND v.requester_role IN ('Employee', 'Manager')
+                        AND " + AdminScopeSql + @"
                         AND rv.access_role IN ('Admin', 'Super Admin')
                         AND v.reviewed_at >= DATE_SUB(CURDATE(), INTERVAL DAYOFMONTH(CURDATE()) - 1 DAY)
                         AND v.reviewed_at <  DATE_ADD(DATE_SUB(CURDATE(), INTERVAL DAYOFMONTH(CURDATE()) - 1 DAY),
                                                       INTERVAL 1 MONTH)) AS DecidedThisMonth";
 
             using var connection = new MySqlConnection(_connectionString);
-            return await connection.QuerySingleAsync<ReviewQueueStats>(sql);
+            return await connection.QuerySingleAsync<ReviewQueueStats>(sql, Scope(actorId));
         }
 
         // =====================================================================

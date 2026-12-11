@@ -56,7 +56,11 @@ namespace ROKA_Employee_Management.Services
             ["entitlementDays"] = "Default entitlement (days)",
             ["maxCarryoverDays"] = "Max carry-over (days)",
             ["allowAdjustments"] = "Allow adjustments",
-            ["isActive"] = "Active"
+            ["isActive"] = "Active",
+            ["entitlement"] = "Entitlement (days)",
+            ["carryover"] = "Carryover (days)",
+            ["adjustment"] = "Adjustment (days)",
+            ["balancesCreated"] = "Balances created"
         };
 
         /// <summary>
@@ -71,7 +75,8 @@ namespace ROKA_Employee_Management.Services
             [AuditEvents.RoutingAssigned] = new[] { "assignedReviewerId" },
             [AuditEvents.RoutingClaimed] = new[] { "assignedReviewerId" },
             [AuditEvents.RoutingReassigned] = new[] { "assignedReviewerId" },
-            [AuditEvents.CoverageFallbackChanged] = new[] { "fallbackManager" }
+            [AuditEvents.CoverageFallbackChanged] = new[] { "fallbackManager" },
+            [AuditEvents.BalanceUpdated] = new[] { "entitlement", "carryover", "adjustment" }
         };
 
         private readonly AuditLogRepository _audit;
@@ -96,7 +101,7 @@ namespace ROKA_Employee_Management.Services
             var stats = await _audit.GetStatsAsync();
             var events = await _audit.GetLatestAsync(PageRows);
             var lookups = new Lookups(await _audit.GetEmployeeNamesAsync(), await _audit.GetDepartmentNamesAsync());
-            var queue = await _admin.GetStatsAsync();                                // only for the notification bell
+            var queue = await _admin.GetStatsAsync(adminId);                                // only for the notification bell
 
             return new AuditLogViewModel
             {
@@ -119,8 +124,8 @@ namespace ROKA_Employee_Management.Services
         public async Task<AuditExport> ExportAsync(int adminId, string? tab, string? search)
         {
             var admin = await _requests.GetRequesterAsync(adminId);                  // R40
-            if (admin == null || admin.AccessRole != "Admin")
-                return Refused(403, "Only an Admin can do this.");
+            if (admin == null || !Roles.IsAdmin(admin.AccessRole))
+                return Refused(403, "Only an HR Admin or Super Admin can do this.");
             if (admin.EmploymentStatus != "Active" || admin.AccountStatus != "Active")
                 return Refused(403, "Your account is inactive.");
 
@@ -143,36 +148,14 @@ namespace ROKA_Employee_Management.Services
             new(false, status, message, string.Empty, Array.Empty<byte>());
 
         /// <summary>R44.</summary>
-        private static byte[] BuildCsv(IEnumerable<AuditLogRow> rows)
-        {
-            var csv = new StringBuilder();
-            csv.Append(string.Join(",", new[] { "Timestamp", "Actor", "Category", "Event", "Target", "Summary", "Reason", "Changes" })).Append("\r\n");
-
-            foreach (var r in rows)
-            {
-                var changes = string.Join("; ", r.Changes.Select(c => $"{c.Field}: {c.Before} -> {c.After}"));
-                csv.Append(string.Join(",", new[]
+        private static byte[] BuildCsv(IEnumerable<AuditLogRow> rows) =>
+            CsvWriter.Build(
+                new[] { "Timestamp", "Actor", "Category", "Event", "Target", "Summary", "Reason", "Changes" },
+                rows.Select(r => new[]
                 {
-                    Cell(r.WhenIso), Cell(r.Actor), Cell(r.CategoryLabel), Cell(r.EventType),
-                    Cell(r.Target), Cell(r.Summary), Cell(r.Reason), Cell(changes)
-                })).Append("\r\n");
-            }
-
-            var encoding = new UTF8Encoding(true);
-            return encoding.GetPreamble().Concat(encoding.GetBytes(csv.ToString())).ToArray();
-        }
-
-        /// <summary>One CSV cell: spreadsheet formulas defused, quotes doubled where needed.</summary>
-        private static string Cell(string value)
-        {
-            if (value.Length > 0 && "=+-@\t\r".IndexOf(value[0]) >= 0)
-                value = "'" + value;
-
-            if (value.IndexOfAny(new[] { ',', '"', '\n', '\r' }) >= 0)
-                value = "\"" + value.Replace("\"", "\"\"") + "\"";
-
-            return value;
-        }
+                    r.WhenIso, r.Actor, r.CategoryLabel, r.EventType, r.Target, r.Summary, r.Reason,
+                    string.Join("; ", r.Changes.Select(c => $"{c.Field}: {c.Before} -> {c.After}"))
+                }));
 
         // =====================================================================
         // Wording (R43)
@@ -325,6 +308,15 @@ namespace ROKA_Employee_Management.Services
                     var leaveType = Either(newValues, oldValues, "name");
                     return leaveType.Length > 0 ? leaveType : "Leave type #" + e.EntityId;
 
+                case "leave_balance":
+                    var holder = Either(newValues, oldValues, "employee");
+                    var holderNo = Either(newValues, oldValues, "employeeNo");
+                    if (holder.Length == 0) return "Leave balance " + e.EntityId;
+                    return holderNo.Length > 0 ? $"{holder} ({holderNo})" : holder;
+
+                case "leave_balance_year":
+                    return "Leave balances " + e.EntityId;
+
                 default:
                     return $"{e.EntityType} #{e.EntityId}";
             }
@@ -468,6 +460,12 @@ namespace ROKA_Employee_Management.Services
 
                 case AuditEvents.LeaveTypeActivated:
                     return $"Activated leave type {name}";
+
+                case AuditEvents.BalanceUpdated:
+                    return $"Updated {Either(newValues, oldValues, "leaveType")} balance {Either(newValues, oldValues, "year")} of {Either(newValues, oldValues, "employee")}{ChangedFields(changes)}";
+
+                case AuditEvents.BalancesCreated:
+                    return $"Created {Val(newValues, "balancesCreated")} missing leave balances for {Val(newValues, "year")}";
 
                 case AuditEvents.LeaveTypeDeactivated:
                     return $"Deactivated leave type {name}";

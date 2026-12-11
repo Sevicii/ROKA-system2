@@ -13,7 +13,7 @@ namespace ROKA_Employee_Management.Tests.Infrastructure;
 /// </summary>
 public static class TestDatabase
 {
-    public static readonly int[] BalanceYears = [2026, 2027];
+    public static readonly int[] BalanceYears = TestDates.BalanceYears;
 
     // BCrypt hash of "Password123!" (same hash format as Database/02_seed_login_accounts.sql).
     private const string PasswordHash = "$2a$11$8WrAjJKr5h5Z8Xq5qtw0ZeiIk8UBuMwRJ.Wv5U3.cbRfuzqBxcLsq";
@@ -49,7 +49,7 @@ public static class TestDatabase
             ON DUPLICATE KEY UPDATE login_email = VALUES(login_email), password_hash = VALUES(password_hash), account_status = 'Active'",
             new { employeeId, email = TestSettings.EmployeeEmail, hash = PasswordHash }, tx);
 
-        // Vacation Leave type and 10-day balances for 2026 and 2027.
+        // Vacation Leave type and 10-day balances for this year and the next two (see TestDates).
         var leaveTypeId = await db.ExecuteScalarAsync<int?>(
             "SELECT leave_type_id FROM leave_types WHERE leave_type_name = @name", new { name = TestSettings.LeaveType }, tx)
             ?? await db.ExecuteScalarAsync<int>(

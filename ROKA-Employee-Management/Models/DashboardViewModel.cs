@@ -42,6 +42,7 @@
     public class RecentRequestItem
     {
         public string RequestId { get; set; } = string.Empty;   // "#LV-005", "#OT-002", "#UT-001"
+        public int? AttachmentLeaveId { get; set; }              // leave_request_id when a file is attached
         public string Type { get; set; } = string.Empty;        // see RequestTypes
         public string DateAndDuration { get; set; } = string.Empty;
         public string Reason { get; set; } = string.Empty;

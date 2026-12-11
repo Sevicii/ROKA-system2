@@ -27,6 +27,12 @@ builder.Services.AddScoped<AdminCoverageService>();
 builder.Services.AddScoped<AdminMyRequestsService>();
 builder.Services.AddScoped<AuditLogRepository>();
 builder.Services.AddScoped<AdminAuditLogService>();
+builder.Services.AddScoped<AdminLeaveBalanceRepository>();
+builder.Services.AddScoped<AdminLeaveBalanceService>();
+builder.Services.AddScoped<ReportsRepository>();
+builder.Services.AddScoped<ReportsService>();
+builder.Services.AddScoped<AttachmentRepository>();
+builder.Services.AddScoped<AttachmentService>();
 
 // Login cookie: after a successful login, AccountController stores who the user
 // is (id, name, email, role) in an encrypted cookie. [Authorize] pages read it.

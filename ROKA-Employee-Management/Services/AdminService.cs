@@ -40,9 +40,9 @@ namespace ROKA_Employee_Management.Services
 
         public async Task<AdminDashboardViewModel> BuildDashboardAsync(int adminId)
         {
-            var stats = await _admin.GetStatsAsync();
+            var stats = await _admin.GetStatsAsync(adminId);
             var departments = await _admin.GetDepartmentCoverageAsync();
-            var queue = await _admin.GetAdminQueueAsync();
+            var queue = await _admin.GetAdminQueueAsync(adminId);
 
             return new AdminDashboardViewModel
             {
@@ -76,9 +76,9 @@ namespace ROKA_Employee_Management.Services
 
         public async Task<ReviewQueueViewModel> BuildReviewQueueAsync(int adminId)
         {
-            var stats = await _admin.GetReviewQueueStatsAsync();
-            var pending = await _admin.GetPendingReviewQueueAsync();
-            var decided = await _admin.GetDecidedReviewQueueAsync(ReviewQueueDecisionLimit);
+            var stats = await _admin.GetReviewQueueStatsAsync(adminId);
+            var pending = await _admin.GetPendingReviewQueueAsync(adminId);
+            var decided = await _admin.GetDecidedReviewQueueAsync(adminId, ReviewQueueDecisionLimit);
 
             return new ReviewQueueViewModel
             {
@@ -93,6 +93,7 @@ namespace ROKA_Employee_Management.Services
         private static ReviewQueueItem ToReviewQueueItem(ReviewQueueRow r, int adminId) => new()
         {
             RequestId = RequestKeys.Format(r.RequestType, r.RequestId),
+            AttachmentLeaveId = r.HasAttachment ? r.RequestId : null,
             RequestType = r.RequestType,
             RequesterName = r.RequesterName,
             RequesterRole = r.RequesterRole,
@@ -133,15 +134,15 @@ namespace ROKA_Employee_Management.Services
             if (!RequestKeys.TryParse(requestKey, out var requestType, out var requestId))
                 return RequestResult.NotFound();
 
-            var denied = await CheckAdminAsync(adminId);                    // R10
+            var (denied, actorRole) = await CheckAdminAsync(adminId);       // R10
             if (denied != null) return denied;
 
             var request = await _requests.GetRequestAsync(requestType, requestId);
             if (request == null) return RequestResult.NotFound();
             var key = RequestKeys.Format(request.RequestType, request.RequestId);
 
-            if (!IsInAdminScope(request))                                    // R11
-                return RequestResult.Forbidden("Admins review Employee and Manager requests only.");
+            if (!IsInAdminScope(request.RequesterRole, request.RequesterId, actorRole, adminId))   // R11
+                return OutOfScope(request, adminId);
             if (request.Status != RequestStatus.Pending)
                 return AlreadyReviewed(key);
             if (request.AssignedReviewerId == adminId)
@@ -164,15 +165,15 @@ namespace ROKA_Employee_Management.Services
             if (decision != "Approved" && decision != "Rejected")
                 return RequestResult.Invalid("Choose Approve or Reject.");
 
-            var denied = await CheckAdminAsync(adminId);                    // R10
+            var (denied, actorRole) = await CheckAdminAsync(adminId);       // R10
             if (denied != null) return denied;
 
             var request = await _requests.GetRequestAsync(requestType, requestId);
             if (request == null) return RequestResult.NotFound();
             var key = RequestKeys.Format(request.RequestType, request.RequestId);
 
-            if (!IsInAdminScope(request))                                    // R11
-                return RequestResult.Forbidden("Admins review Employee and Manager requests only.");
+            if (!IsInAdminScope(request.RequesterRole, request.RequesterId, actorRole, adminId))   // R11 (also: never your own)
+                return OutOfScope(request, adminId);
             if (request.AssignedReviewerId != adminId)                       // R12
                 return RequestResult.Forbidden("Claim this request before you decide it.");
             if (request.Status != RequestStatus.Pending)
@@ -206,20 +207,42 @@ namespace ROKA_Employee_Management.Services
         // The rules, one small method each
         // =====================================================================
 
-        /// <summary>R10: the caller must be an Admin whose employee record and login are both Active.</summary>
-        private async Task<RequestResult?> CheckAdminAsync(int adminId)
+        /// <summary>R10: the caller must be an HR Admin or Super Admin whose employee record and login are both Active.</summary>
+        private async Task<(RequestResult? Denied, string Role)> CheckAdminAsync(int adminId)
         {
             var admin = await _requests.GetRequesterAsync(adminId);
-            if (admin == null || admin.AccessRole != "Admin")
-                return RequestResult.Forbidden("Only an Admin can do this.");
+            if (admin == null || !Roles.IsAdmin(admin.AccessRole))
+                return (RequestResult.Forbidden("Only an HR Admin or Super Admin can do this."), string.Empty);
             if (admin.EmploymentStatus != "Active" || admin.AccountStatus != "Active")
-                return RequestResult.Forbidden("Your account is inactive.");
-            return null;
+                return (RequestResult.Forbidden("Your account is inactive."), string.Empty);
+            return (null, admin.AccessRole);
         }
 
-        /// <summary>R11: Employee and Manager requests only.</summary>
-        private static bool IsInAdminScope(RequestOverview request) =>
-            request.RequesterRole == "Employee" || request.RequesterRole == "Manager";
+        /// <summary>
+        /// R11 Admin scope: which requests an administrator may see and decide.
+        ///   Employee / Manager requests  -> any HR Admin or Super Admin
+        ///   HR Admin requests            -> Super Admins only
+        ///   Super Admin requests         -> another Super Admin
+        /// Nobody ever sees their own request in a review queue or decides it.
+        /// The SQL twin of this rule is AdminRepository.AdminScopeSql; keep them the same.
+        /// </summary>
+        public static bool IsInAdminScope(string requesterRole, int requesterId, string actorRole, int actorId)
+        {
+            if (requesterId == actorId) return false;
+            return requesterRole switch
+            {
+                Roles.Employee or Roles.Manager => Roles.IsAdmin(actorRole),
+                Roles.HrAdmin or Roles.SuperAdmin => Roles.IsSuperAdmin(actorRole),
+                _ => false
+            };
+        }
+
+        private static RequestResult OutOfScope(RequestOverview request, int adminId) =>
+            request.RequesterId == adminId
+                ? RequestResult.Forbidden("You can't review your own request. Another administrator has to decide it.")
+                : Roles.IsAdmin(request.RequesterRole)
+                    ? RequestResult.Forbidden("Requests from HR Admins and Super Admins are decided by a Super Admin.")
+                    : RequestResult.Forbidden("This request is outside your review scope.");
 
         private static RequestResult AlreadyReviewed(string requestKey) =>
             RequestResult.Conflict($"Request {requestKey} has already been reviewed and can no longer be changed.");

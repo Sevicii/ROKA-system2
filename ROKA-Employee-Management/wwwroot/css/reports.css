@@ -1,0 +1,149 @@
+/* =========================================================
+   ROKA – Reports (Admin "Reports" and Manager "Team Report")
+   Place at: wwwroot/css/reports.css
+   ========================================================= */
+
+.rp-content {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+/* ---- Filters ---- */
+.rp-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.9rem 1.1rem;
+}
+
+.rp-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 9.5rem;
+}
+
+.rp-field .dash-label {
+    margin: 0;
+}
+
+.rp-input {
+    height: 2.5rem;
+    padding: 0 0.7rem;
+    font: inherit;
+    font-size: 0.95rem;
+    color: #14243a;
+    background: #fff;
+    border: 0.08rem solid #c3ccd6;
+    border-radius: 0.45rem;
+}
+
+.rp-input:focus {
+    outline: 0.15rem solid #2f6fdf;
+    outline-offset: 0.05rem;
+}
+
+.rp-buttons {
+    display: flex;
+    gap: 0.6rem;
+    margin-left: auto;
+}
+
+.rp-buttons .dash-button {
+    display: inline-flex;
+    align-items: center;
+    height: 2.5rem;
+    text-decoration: none;
+}
+
+.rp-notice {
+    margin: 0;
+    padding: 0.7rem 1rem;
+    color: #7a4b00;
+    background: #fff4e0;
+    border: 0.08rem solid #f0c977;
+    border-radius: 0.5rem;
+}
+
+/* ---- Breakdown tables ---- */
+.rp-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(32rem, 1fr));
+    gap: 1.25rem;
+}
+
+.rp-table {
+    font-size: 0.95rem;
+}
+
+.rp-table th,
+.rp-table td {
+    padding: 0.55rem 0.7rem;
+    white-space: nowrap;
+}
+
+.rp-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.rp-label {
+    display: block;
+}
+
+.rp-sub {
+    display: block;
+    font-size: 0.8rem;
+    color: #5b6b80;
+}
+
+.rp-label .rp-sub {
+    display: inline;
+    margin-left: 0.35rem;
+}
+
+/* A plain CSS bar (no chart library): width = share of the biggest line. */
+.rp-bar {
+    display: block;
+    height: 0.35rem;
+    margin-top: 0.3rem;
+    background: #e8edf3;
+    border-radius: 1rem;
+    overflow: hidden;
+}
+
+.rp-bar > span {
+    display: block;
+    height: 100%;
+    background: #2f6fdf;
+    border-radius: 1rem;
+}
+
+/* ---- Request list ---- */
+.rp-rows-scroll {
+    max-height: 32rem;
+    overflow: auto;
+}
+
+.rp-status {
+    display: inline-block;
+    padding: 0.12rem 0.6rem;
+    font-size: 0.82rem;
+    font-weight: 500;
+    border-radius: 1rem;
+}
+
+.rp-status--approved { color: #1d7a4f; background: #e3f4ea; }
+.rp-status--pending { color: #8a5a00; background: #fff1d6; }
+.rp-status--rejected { color: #b3261e; background: #fde7e5; }
+
+@media (max-width: 700px) {
+    .rp-groups {
+        grid-template-columns: 1fr;
+    }
+
+    .rp-buttons {
+        margin-left: 0;
+    }
+}

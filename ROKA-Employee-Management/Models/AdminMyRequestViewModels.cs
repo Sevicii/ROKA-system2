@@ -51,6 +51,9 @@ public class MyRequestRow
     /// <summary>"#LV-007", "#OT-003" or "#UT-002".</summary>
     public string RequestId { get; set; } = string.Empty;
 
+    /// <summary>leave_request_id when a file is attached (RequestService R10), otherwise null.</summary>
+    public int? AttachmentLeaveId { get; set; }
+
     /// <summary>Leave / Overtime / Undertime.</summary>
     public string Type { get; set; } = string.Empty;
 

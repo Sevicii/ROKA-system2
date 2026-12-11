@@ -1,0 +1,176 @@
+@model ManagerReportViewModel
+@using System.Globalization
+@using ROKA_Employee_Management.Models
+@*
+    Manager "Team Report": days and hours only. ReportsService never reads a wage or an allowance
+    for this page (R54), so there is no money to show here or in its CSV.
+*@
+@{
+    Layout = "_DashboardLayout";
+    var c = CultureInfo.InvariantCulture;
+    string Num(decimal v) => v.ToString("#,0.##", c);
+    var f = Model.Filter;
+    var exportUrl = Url.Action("ReportsExport", "Manager", new { from = f.FromText, to = f.ToText, type = f.Type, status = f.Status });
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/reports.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script src="~/js/reports.js" asp-append-version="true"></script>
+}
+
+<main id="dash-content" class="dash-content rp-content">
+
+    <form id="rp-filters" class="dash-panel rp-filters" method="get" asp-controller="Manager" asp-action="Reports" data-testid="rp-filters">
+        <div class="rp-field">
+            <label class="dash-label" for="rp-from">From</label>
+            <input id="rp-from" name="from" type="date" class="rp-input" value="@f.FromText" data-testid="rp-from" />
+        </div>
+        <div class="rp-field">
+            <label class="dash-label" for="rp-to">To</label>
+            <input id="rp-to" name="to" type="date" class="rp-input" value="@f.ToText" data-testid="rp-to" />
+        </div>
+        <div class="rp-field">
+            <label class="dash-label" for="rp-type">Request type</label>
+            <select id="rp-type" name="type" class="rp-input" data-testid="rp-type">
+                <option value="">All types</option>
+                @foreach (var t in new[] { RequestTypes.Leave, RequestTypes.Overtime, RequestTypes.Undertime })
+                {
+                    <option value="@t" selected="@(t == f.Type)">@t</option>
+                }
+            </select>
+        </div>
+        <div class="rp-field">
+            <label class="dash-label" for="rp-status">Status</label>
+            <select id="rp-status" name="status" class="rp-input" data-testid="rp-status">
+                <option value="">All statuses</option>
+                @foreach (var s in new[] { "Pending", "Approved", "Rejected" })
+                {
+                    <option value="@s" selected="@(s == f.Status)">@s</option>
+                }
+            </select>
+        </div>
+        <div class="rp-buttons">
+            <button type="submit" class="dash-button" data-testid="rp-apply">Apply</button>
+            <a class="dash-button dash-button--ghost" href="@exportUrl" data-testid="rp-export">Export CSV</a>
+        </div>
+    </form>
+
+    @if (Model.FilterNotice != null)
+    {
+        <p class="rp-notice" role="status" data-testid="rp-notice">@Model.FilterNotice</p>
+    }
+
+    <section class="dash-stats rp-stats" aria-label="Team totals for @f.RangeLabel">
+        <article class="dash-stat" data-testid="rp-stat-requests">
+            <div>
+                <p class="dash-stat-label">Team Requests</p>
+                <p class="dash-stat-value" data-testid="rp-stat-requests-value">@Model.Totals.Requests</p>
+                <p class="dash-stat-note">@Model.Totals.Approved approved · @Model.Totals.Pending pending · @Model.Totals.Rejected rejected</p>
+            </div>
+        </article>
+        <article class="dash-stat" data-testid="rp-stat-leave">
+            <div>
+                <p class="dash-stat-label">Approved Leave</p>
+                <p class="dash-stat-value" data-testid="rp-stat-leave-value">@Num(Model.Totals.LeaveDays) days</p>
+                <p class="dash-stat-note">@f.RangeLabel</p>
+            </div>
+        </article>
+        <article class="dash-stat" data-testid="rp-stat-overtime">
+            <div>
+                <p class="dash-stat-label">Approved Overtime</p>
+                <p class="dash-stat-value" data-testid="rp-stat-overtime-value">@Num(Model.Totals.OvertimeHours) hrs</p>
+                <p class="dash-stat-note">@f.RangeLabel</p>
+            </div>
+        </article>
+        <article class="dash-stat" data-testid="rp-stat-undertime">
+            <div>
+                <p class="dash-stat-label">Approved Undertime</p>
+                <p class="dash-stat-value" data-testid="rp-stat-undertime-value">@Num(Model.Totals.UndertimeHours) hrs</p>
+                <p class="dash-stat-note">@f.RangeLabel</p>
+            </div>
+        </article>
+    </section>
+
+    <section id="rp-team" class="dash-panel rp-group" data-testid="rp-team" aria-labelledby="rp-team-title">
+        <h2 id="rp-team-title" class="dash-panel-title">Team Members</h2>
+        <div class="dash-table-scroll">
+            <table class="dash-table rp-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Employee</th>
+                        <th scope="col" class="rp-num">Requests</th>
+                        <th scope="col" class="rp-num">Leave days (approved)</th>
+                        <th scope="col" class="rp-num">Leave days (pending)</th>
+                        <th scope="col" class="rp-num">OT hrs</th>
+                        <th scope="col" class="rp-num">UT hrs</th>
+                        <th scope="col" class="rp-num">Leave left @Model.BalanceYear</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in Model.Team)
+                    {
+                        <tr>
+                            <td>
+                                <span class="rp-label">@t.Name <span class="rp-sub">@t.EmployeeNo · @t.DepartmentName</span></span>
+                                <span class="rp-bar" aria-hidden="true"><span style="width:@(t.BarPercent)%"></span></span>
+                            </td>
+                            <td class="rp-num">@t.Requests</td>
+                            <td class="rp-num">@Num(t.ApprovedLeaveDays)</td>
+                            <td class="rp-num">@Num(t.PendingLeaveDays)</td>
+                            <td class="rp-num">@Num(t.OvertimeHours)</td>
+                            <td class="rp-num">@Num(t.UndertimeHours)</td>
+                            <td class="rp-num">@t.AvailableLeaveDays</td>
+                        </tr>
+                    }
+                    @if (Model.Team.Count == 0)
+                    {
+                        <tr class="admin-empty"><td colspan="7">No active team members yet.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section id="rp-requests" class="dash-panel rp-requests" data-testid="rp-requests" aria-labelledby="rp-requests-title">
+        <h2 id="rp-requests-title" class="dash-panel-title">Team Requests (@Model.Rows.Count)</h2>
+        <div class="dash-table-scroll rp-rows-scroll">
+            <table id="rp-rows" class="dash-table rp-table" data-testid="rp-rows">
+                <thead>
+                    <tr>
+                        <th scope="col">Request</th>
+                        <th scope="col">Employee</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Dates</th>
+                        <th scope="col" class="rp-num">Duration</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Reviewed by</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr data-search="@($"{r.Key} {r.EmployeeName} {r.EmployeeNo} {r.TypeLabel} {r.Status}".ToLowerInvariant())">
+                            <td>@r.Key</td>
+                            <td>@r.EmployeeName <span class="rp-sub">@r.EmployeeNo</span></td>
+                            <td>@r.TypeLabel</td>
+                            <td>@r.DatesLabel</td>
+                            <td class="rp-num">@r.DurationLabel</td>
+                            <td><span class="rp-status rp-status--@r.Status.ToLowerInvariant()">@r.Status</span></td>
+                            <td>@(r.ReviewerName ?? "—")</td>
+                        </tr>
+                    }
+                    <tr id="rp-rows-empty" class="admin-empty" hidden="@(Model.Rows.Count > 0)">
+                        <td colspan="7">No team requests match these filters.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="admin-footnote">
+            * Your team: employees who report to you, plus employees without a manager in a department where you are the fallback reviewer.
+            The period filters on each request's start date; totals count Approved requests only.
+        </p>
+    </section>
+</main>
