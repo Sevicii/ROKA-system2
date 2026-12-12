@@ -1,6 +1,7 @@
 ﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ROKA_Employee_Management.Data;
 using ROKA_Employee_Management.Models;
@@ -42,7 +43,7 @@ namespace ROKA_Employee_Management.Controllers
             // 2. Check the password against the stored BCrypt hash.
             //    Same message for "no such email" and "wrong password", so nobody
             //    can use the form to find out which emails have accounts.
-            if (user == null || !PasswordMatches(model.Password, user.PasswordHash))
+            if (user == null || !PasswordPolicy.Verify(model.Password, user.PasswordHash))
                 return LoginFailed(model, "Invalid email or password.");
 
             // 3. Both the employee record and the login account must be Active.
@@ -62,6 +63,9 @@ namespace ROKA_Employee_Management.Controllers
                 new(ClaimTypes.Email, user.Email),
                 new(ClaimTypes.Role, user.AccessRole)
             };
+            // A new account, or one an administrator just reset, must choose its own password first (R56).
+            if (user.MustChangePassword)
+                claims.Add(new Claim(MustChangePasswordFilter.ClaimType, "true"));
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
 
             await HttpContext.SignInAsync(
@@ -70,8 +74,85 @@ namespace ROKA_Employee_Management.Controllers
                 // "Remember me" keeps the cookie after the browser is closed.
                 new AuthenticationProperties { IsPersistent = model.RememberMe });
 
-            // 6. Send them to their own dashboard.
+            // 6. Send them to their own dashboard (or to Change Password when they must change it first).
+            if (user.MustChangePassword)
+                return RedirectToAction(nameof(ChangePassword));
             return RedirectToDashboard(user.AccessRole);
+        }
+
+        // =====================================================================
+        // Change Password (every role: Employee, Manager, HR Admin, Super Admin)
+        //
+        // R56 Own password  The signed-in user changes their own password. Their employee record and
+        //                   login must be Active, the current password must match, the new one must
+        //                   follow PasswordPolicy, match the confirmation and differ from the current one.
+        //                   Saving clears must_change_password and records password_changed_at and the
+        //                   audit event account.password_changed in one transaction.
+        //                   While must_change_password is set (new account or administrator reset), this
+        //                   is the only page the user can open (MustChangePasswordFilter).
+        // =====================================================================
+
+        // GET: /Account/ChangePassword   (profile menu "Change password", or forced after login)
+        [Authorize]
+        [HttpGet]
+        public IActionResult ChangePassword()
+        {
+            return View(new ChangePasswordViewModel { IsForced = MustChangePasswordFilter.IsRequired(User) });
+        }
+
+        // POST: /Account/ChangePassword
+        [Authorize]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
+        {
+            model.IsForced = MustChangePasswordFilter.IsRequired(User);
+
+            if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employeeId))
+                return RedirectToAction(nameof(Login));
+
+            var user = await _users.FindByIdAsync(employeeId);
+            if (user == null)
+                return ChangePasswordFailed(model, "Your login account could not be found. Contact your HR administrator.");
+            if (user.EmploymentStatus != "Active" || user.AccountStatus != "Active")
+                return ChangePasswordFailed(model, "Your account is inactive. Contact your HR administrator.");
+
+            if (string.IsNullOrEmpty(model.CurrentPassword) || !PasswordPolicy.Verify(model.CurrentPassword, user.PasswordHash))
+                return ChangePasswordFailed(model, "Your current password is incorrect.", nameof(model.CurrentPassword));
+
+            var policyError = PasswordPolicy.Validate(model.NewPassword);
+            if (policyError != null)
+                return ChangePasswordFailed(model, policyError, nameof(model.NewPassword));
+
+            if (model.NewPassword != model.ConfirmPassword)
+                return ChangePasswordFailed(model, "The new password and its confirmation don't match.", nameof(model.ConfirmPassword));
+
+            if (model.NewPassword == model.CurrentPassword)
+                return ChangePasswordFailed(model, "Choose a new password that is different from your current one.", nameof(model.NewPassword));
+
+            await _users.ChangeOwnPasswordAsync(user.EmployeeId, user.FullName, PasswordPolicy.Hash(model.NewPassword));
+
+            // Issue the login cookie again WITHOUT the must-change claim, keeping "Remember me" as it was.
+            var current = await HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            var claims = User.Claims.Where(c => c.Type != MustChangePasswordFilter.ClaimType).ToList();
+            await HttpContext.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)),
+                new AuthenticationProperties { IsPersistent = current.Properties?.IsPersistent ?? false });
+
+            TempData[NoticeKey] = "Your password was changed.";
+            return RedirectToDashboard(user.AccessRole);
+        }
+
+        /// <summary>TempData key for the one-time success message shown by _DashboardLayout and _AdminLayout.</summary>
+        public const string NoticeKey = "AccountNotice";
+
+        /// <summary>Shows the Change Password form again with an error. Never sends any password back.</summary>
+        private IActionResult ChangePasswordFailed(ChangePasswordViewModel model, string error, string? field = null)
+        {
+            ModelState.AddModelError(field ?? string.Empty, error);
+            model.CurrentPassword = model.NewPassword = model.ConfirmPassword = string.Empty;
+            return View(nameof(ChangePassword), model);
         }
 
         // POST: /Account/Logout   (the "Log out" button in the profile menu)
@@ -130,18 +211,6 @@ namespace ROKA_Employee_Management.Controllers
 
             model.Password = string.Empty;
             return View(model);
-        }
-
-        private static bool PasswordMatches(string password, string passwordHash)
-        {
-            try
-            {
-                return BCrypt.Net.BCrypt.Verify(password, passwordHash);
-            }
-            catch (BCrypt.Net.SaltParseException)
-            {
-                return false;
-            }
         }
 
         /// <summary>Managers go to /Manager, Employees to /Dashboard, HR Admins and Super Admins to /Admin. Anyone else back to Login.</summary>

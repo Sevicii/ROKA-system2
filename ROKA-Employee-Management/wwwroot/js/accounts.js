@@ -3,8 +3,8 @@
    Place at: wwwroot/js/accounts.js
 
    Everything the Accounts page does in the browser: directory filters, search,
-   sort menu, the Create / Edit / View popups, the activate / deactivate switch
-   and the calls to AdminController (CreateAccount, UpdateAccount, SetAccountStatus).
+   sort menu, the Create / Edit / View / Reset password popups, the activate / deactivate switch
+   and the calls to AdminController (CreateAccount, UpdateAccount, SetAccountStatus, ResetPassword).
    The notification bell, the profile menu and the "saved" toast after a reload
    are handled by admin.js / Dashboard.js, like on the other Admin pages.
    The server repeats every check made here, so nothing in this file is a security rule.
@@ -43,7 +43,7 @@
     // ---------------------------------------------------------
     // Filters + search
     // ---------------------------------------------------------
-    let roleFilter = 'all';        // all | Manager | Employee
+    let roleFilter = 'all';        // all | Manager | Employee | Admin | Super Admin
     let statusFilter = '';         // '' | Active | Inactive  (clicking the active one again clears it)
     let term = '';
 
@@ -117,7 +117,8 @@
     const original = (a, b) => Number(a.dataset.order) - Number(b.dataset.order);
     const byName = (a, b) => a.dataset.name.localeCompare(b.dataset.name);
     const comparers = {
-        role: (a, b) => (b.dataset.role === 'Admin') - (a.dataset.role === 'Admin')
+        role: (a, b) => (b.dataset.role === 'Super Admin') - (a.dataset.role === 'Super Admin')
+            || (b.dataset.role === 'Admin') - (a.dataset.role === 'Admin')
             || (b.dataset.role === 'Manager') - (a.dataset.role === 'Manager') || original(a, b),
         name: byName,
         nameDesc: (a, b) => byName(b, a),
@@ -199,6 +200,52 @@
     function reloadWithNotice(message) {
         try { sessionStorage.setItem('roka-admin-notice', message); } catch { /* optional */ }
         location.reload();
+    }
+
+    // ---------------------------------------------------------
+    // Temporary passwords (Create popup and Reset password popup)
+    // ---------------------------------------------------------
+
+    // Same rule as PasswordPolicy on the server.
+    const passwordIsValid = password =>
+        password.length >= 8 && password.length <= 64 && /[A-Za-z]/.test(password) && /\d/.test(password);
+
+    function setPasswordVisible(input, showButton, visible) {
+        input.type = visible ? 'text' : 'password';
+        showButton.textContent = visible ? 'Hide' : 'Show';
+        showButton.setAttribute('aria-pressed', String(visible));
+    }
+
+    // 12 characters without look-alikes (no 0/O, 1/l/I), always with a letter and a number.
+    function makePassword() {
+        const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+        const digits = '23456789';
+        const all = letters + digits;
+        const pick = set => set[randomBelow(set.length)];
+        const chars = [pick(letters), pick(digits)];
+        while (chars.length < 12) chars.push(pick(all));
+        for (let i = chars.length - 1; i > 0; i--) {     // shuffle
+            const j = randomBelow(i + 1);
+            [chars[i], chars[j]] = [chars[j], chars[i]];
+        }
+        return chars.join('');
+    }
+
+    function randomBelow(max) {
+        const limit = Math.floor(0x100000000 / max) * max;   // no modulo bias
+        const buffer = new Uint32Array(1);
+        do { crypto.getRandomValues(buffer); } while (buffer[0] >= limit);
+        return buffer[0] % max;
+    }
+
+    /** Wires a password input with its Show and Generate buttons; onChange runs after Generate. */
+    function wirePasswordField(input, showButton, generateButton, onChange) {
+        showButton.addEventListener('click', () => setPasswordVisible(input, showButton, input.type === 'password'));
+        generateButton.addEventListener('click', () => {
+            input.value = makePassword();
+            setPasswordVisible(input, showButton, true);
+            onChange?.();
+        });
     }
 
     // ---------------------------------------------------------
@@ -299,42 +346,8 @@
         saveButton.disabled = value;
     }
 
-    // ---- Password helpers ----
-    function setPasswordVisible(visible) {
-        f.password.type = visible ? 'text' : 'password';
-        passwordShow.textContent = visible ? 'Hide' : 'Show';
-        passwordShow.setAttribute('aria-pressed', String(visible));
-    }
-
-    passwordShow.addEventListener('click', () => setPasswordVisible(f.password.type === 'password'));
-
-    // 12 characters without look-alikes (no 0/O, 1/l/I), always with a letter and a number.
-    function makePassword() {
-        const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
-        const digits = '23456789';
-        const all = letters + digits;
-        const pick = set => set[randomBelow(set.length)];
-        const chars = [pick(letters), pick(digits)];
-        while (chars.length < 12) chars.push(pick(all));
-        for (let i = chars.length - 1; i > 0; i--) {     // shuffle
-            const j = randomBelow(i + 1);
-            [chars[i], chars[j]] = [chars[j], chars[i]];
-        }
-        return chars.join('');
-    }
-
-    function randomBelow(max) {
-        const limit = Math.floor(0x100000000 / max) * max;   // no modulo bias
-        const buffer = new Uint32Array(1);
-        do { crypto.getRandomValues(buffer); } while (buffer[0] >= limit);
-        return buffer[0] % max;
-    }
-
-    passwordGenerate.addEventListener('click', () => {
-        f.password.value = makePassword();
-        setPasswordVisible(true);
-        clearFormError();
-    });
+    // ---- Password field (helpers shared with the Reset password popup) ----
+    wirePasswordField(f.password, passwordShow, passwordGenerate, clearFormError);
 
     // ---- Open ----
     function openCreate() {
@@ -342,7 +355,7 @@
         editingId = null;
         byId('acct-form-title').textContent = 'Create account';
         byId('acct-form-intro').textContent =
-            'They can log in right away with the temporary password you set.';
+            'They can log in right away with the temporary password you set, and must change it at first login.';
         saveButton.textContent = 'Create account';
 
         f.first.value = '';
@@ -355,7 +368,7 @@
         f.type.selectedIndex = 0;
         f.hire.value = isoDate(today);
         f.password.value = '';
-        setPasswordVisible(false);
+        setPasswordVisible(f.password, passwordShow, false);
 
         passwordField.hidden = false;
         empnoField.hidden = true;
@@ -368,11 +381,12 @@
 
     function openEdit(row) {
         const d = row.dataset;
+        if (d.protected === 'true') return;    // Super Admin rows have no Edit (R15); the server refuses it too
         mode = 'edit';
         editingId = Number(d.id);
         byId('acct-form-title').textContent = 'Edit account';
         byId('acct-form-intro').textContent =
-            `${d.name} · ${d.employeeNo}. The email is also their login. Their password and the Super Admin role can't be changed here.`;
+            `${d.name} · ${d.employeeNo}. The email is also their login. To give them a new password, use Reset password in the directory.`;
         saveButton.textContent = 'Save changes';
 
         f.first.value = d.first;
@@ -420,11 +434,8 @@
             return ['Enter a valid hire date (not more than a year ahead).', f.hire];
         }
 
-        if (mode === 'create') {
-            const password = f.password.value;
-            if (password.length < 8 || password.length > 64 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
-                return ['The temporary password needs 8-64 characters with at least one letter and one number.', f.password];
-            }
+        if (mode === 'create' && !passwordIsValid(f.password.value)) {
+            return ['The temporary password needs 8-64 characters with at least one letter and one number.', f.password];
         }
         return null;
     }
@@ -491,7 +502,7 @@
         byId('acct-view-status').textContent = d.status === 'Active'
             ? 'Active (can log in)'
             : 'Inactive (login and access disabled)';
-        byId('acct-view-role').textContent = d.role;
+        byId('acct-view-role').textContent = d.roleLabel || d.role;
         byId('acct-view-title-text').textContent = d.title;
         byId('acct-view-dept').textContent = d.deptManager;
         byId('acct-view-type').textContent = d.type;
@@ -499,6 +510,10 @@
         byId('acct-view-wage').textContent = d.wageLabel;
         byId('acct-view-email').textContent = d.email;
         byId('acct-view-created').textContent = d.created || '—';
+
+        // Super Admin rows are read-only here (R15): no Edit button in the popup either.
+        const viewEdit = byId('acct-view-edit');
+        if (viewEdit) viewEdit.hidden = d.protected === 'true';
 
         viewDialog.showModal();
     }
@@ -564,6 +579,86 @@
     confirmDialog.addEventListener('cancel', event => { if (toggling) event.preventDefault(); });
 
     // ---------------------------------------------------------
+    // Reset password popup (AdminAccountService R57)
+    // ---------------------------------------------------------
+    const resetDialog = byId('acct-reset-dialog');
+    const resetForm = byId('acct-reset-form');
+    const resetPassword = byId('acct-reset-password');
+    const resetShow = byId('acct-reset-show');
+    const resetError = byId('acct-reset-error');
+    const resetSave = byId('acct-reset-save');
+    let resetRow = null;
+    let resetting = false;
+
+    function showResetError(message) {
+        resetError.textContent = message;
+        resetError.hidden = false;
+        resetPassword.setAttribute('aria-invalid', 'true');
+        resetPassword.focus();
+    }
+
+    function clearResetError() {
+        resetError.hidden = true;
+        resetPassword.removeAttribute('aria-invalid');
+    }
+
+    function setResetting(value) {
+        resetting = value;
+        resetSave.disabled = value;
+    }
+
+    function openReset(row) {
+        if (row.dataset.canReset !== 'true') return;
+        resetRow = row;
+        byId('acct-reset-summary').textContent =
+            `${row.dataset.name} · ${row.dataset.employeeNo} (${row.dataset.roleLabel || row.dataset.role}). Set a temporary password and give it to them yourself.`;
+        resetPassword.value = '';
+        setPasswordVisible(resetPassword, resetShow, false);
+        clearResetError();
+        setResetting(false);
+        resetDialog.showModal();
+        resetPassword.focus();
+    }
+
+    if (resetDialog && resetForm) {
+        wirePasswordField(resetPassword, resetShow, byId('acct-reset-generate'), clearResetError);
+        resetPassword.addEventListener('input', clearResetError);
+
+        resetForm.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (resetting || !resetRow) return;
+
+            if (!passwordIsValid(resetPassword.value)) {
+                showResetError('The password needs 8-64 characters with at least one letter and one number.');
+                return;
+            }
+
+            clearResetError();
+            setResetting(true);
+
+            const result = await post(directory.dataset.resetUrl, {
+                employeeId: resetRow.dataset.id,
+                newPassword: resetPassword.value
+            });
+
+            if (!result.ok) {
+                setResetting(false);
+                showResetError(result.message);
+                if (result.status === 401 || result.status === 404) setTimeout(() => location.reload(), 2500);
+                return;
+            }
+
+            resetPassword.value = '';
+            reloadWithNotice(result.message);
+        });
+
+        resetDialog.querySelectorAll('[data-acct-close]').forEach(button =>
+            button.addEventListener('click', () => { if (!resetting) resetDialog.close(); }));
+        resetDialog.addEventListener('cancel', event => { if (resetting) event.preventDefault(); });
+        resetDialog.addEventListener('close', () => { if (!resetting) resetPassword.value = ''; });
+    }
+
+    // ---------------------------------------------------------
     // Row buttons
     // ---------------------------------------------------------
     tbody.addEventListener('click', event => {
@@ -575,6 +670,7 @@
             case 'view': openView(row); break;
             case 'edit': openEdit(row); break;
             case 'toggle': askToggle(row, button); break;
+            case 'reset': openReset(row); break;
         }
     });
 })();

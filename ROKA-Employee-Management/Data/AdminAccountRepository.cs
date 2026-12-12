@@ -22,7 +22,7 @@ namespace ROKA_Employee_Management.Data
     /// Services/AdminAccountService.cs, which calls these methods afterwards.
     ///
     /// Every write below also appends an audit entry (account.created / account.updated / role.changed /
-    /// account.activated / account.deactivated) in the SAME transaction (workflow section 8). The entry holds
+    /// account.activated / account.deactivated / account.password_reset) in the SAME transaction (workflow section 8). The entry holds
     /// a snapshot of the profile before and after, and never a password or a password hash.
     /// </summary>
     public class AdminAccountRepository
@@ -66,12 +66,14 @@ namespace ROKA_Employee_Management.Data
         // Reading
         // =====================================================================
 
-        // Which roles the directory shows. HR Admin rows only for a Super Admin; Super Admin rows never.
+        // Which roles the directory shows. HR Admin rows only for a Super Admin; Super Admin rows only in the
+        // Super Admin's directory (for password resets), never in the stat cards.
         private const string DirectoryRoles = @"
                 (e.access_role IN ('Employee', 'Manager')
-                 OR (@IncludeHrAdmins AND e.access_role = 'Admin'))";
+                 OR (@IncludeHrAdmins AND e.access_role = 'Admin')
+                 OR (@IncludeSuperAdmins AND e.access_role = 'Super Admin'))";
 
-        /// <summary>The numbers behind the stat cards (Employees and Managers; HR Admins too when includeHrAdmins).</summary>
+        /// <summary>The numbers behind the stat cards (Employees and Managers; HR Admins too when includeHrAdmins). Super Admins never count.</summary>
         public async Task<AccountStats> GetStatsAsync(bool includeHrAdmins)
         {
             const string sql = @"
@@ -91,21 +93,24 @@ namespace ROKA_Employee_Management.Data
                 WHERE " + DirectoryRoles;
 
             using var connection = new MySqlConnection(_connectionString);
-            return await connection.QuerySingleAsync<AccountStats>(sql, new { IncludeHrAdmins = includeHrAdmins });
+            return await connection.QuerySingleAsync<AccountStats>(sql, new { IncludeHrAdmins = includeHrAdmins, IncludeSuperAdmins = false });
         }
 
         /// <summary>
-        /// Every Employee and Manager, plus HR Admins when includeHrAdmins (Super Admin viewers).
-        /// Super Admins are never listed. HR Admins first, then Managers, then A-Z.
+        /// Every Employee and Manager, plus HR Admins when includeHrAdmins and Super Admins when
+        /// includeSuperAdmins (both only for Super Admin viewers).
+        /// Super Admins first, then HR Admins, then Managers, then A-Z.
         /// </summary>
-        public async Task<List<AccountRow>> GetDirectoryAsync(bool includeHrAdmins)
+        public async Task<List<AccountRow>> GetDirectoryAsync(bool includeHrAdmins, bool includeSuperAdmins)
         {
             const string filter = @"
                 WHERE " + DirectoryRoles + @"
-                ORDER BY (e.access_role = 'Admin') DESC, (e.access_role = 'Manager') DESC, e.first_name, e.last_name";
+                ORDER BY (e.access_role = 'Super Admin') DESC, (e.access_role = 'Admin') DESC, (e.access_role = 'Manager') DESC,
+                         e.first_name, e.last_name";
 
             using var connection = new MySqlConnection(_connectionString);
-            return (await connection.QueryAsync<AccountRow>(DirectorySelect + filter, new { IncludeHrAdmins = includeHrAdmins })).ToList();
+            return (await connection.QueryAsync<AccountRow>(DirectorySelect + filter,
+                new { IncludeHrAdmins = includeHrAdmins, IncludeSuperAdmins = includeSuperAdmins })).ToList();
         }
 
         /// <summary>One person with any role (the service decides whether the role is in scope).</summary>
@@ -256,8 +261,9 @@ namespace ROKA_Employee_Management.Data
                     }, transaction);
 
                 await connection.ExecuteAsync(@"
-                    INSERT INTO user_accounts (employee_id, login_email, password_hash, account_status, created_by_employee_id)
-                    VALUES (@EmployeeId, @Email, @PasswordHash, 'Active', @CreatedBy)",
+                    INSERT INTO user_accounts (employee_id, login_email, password_hash, account_status, created_by_employee_id,
+                                               must_change_password)
+                    VALUES (@EmployeeId, @Email, @PasswordHash, 'Active', @CreatedBy, TRUE)",
                     new { EmployeeId = employeeId, values.Email, PasswordHash = passwordHash, CreatedBy = createdByAdminId },
                     transaction);
 
@@ -377,6 +383,33 @@ namespace ROKA_Employee_Management.Data
                 await AuditWriter.AddAsync(connection, transaction, new AuditEntry(
                     actorId, active ? AuditEvents.AccountActivated : AuditEvents.AccountDeactivated,
                     "employee", employeeId.ToString(CultureInfo.InvariantCulture), before, after, null));
+
+            await transaction.CommitAsync();
+        }
+
+        /// <summary>
+        /// An administrator's password reset (AdminAccountService R57): new hash, the account must change it at
+        /// the next login, and the audit entry, in ONE transaction. The audit entry holds only the person's name,
+        /// never the password or the hash.
+        /// </summary>
+        public async Task ResetPasswordAsync(int employeeId, string fullName, string passwordHash, int actorId)
+        {
+            using var connection = new MySqlConnection(_connectionString);
+            await connection.OpenAsync();
+            await using var transaction = await connection.BeginTransactionAsync();
+
+            await connection.ExecuteAsync(@"
+                UPDATE user_accounts
+                   SET password_hash = @PasswordHash,
+                       must_change_password = TRUE,
+                       password_changed_at = NOW()
+                 WHERE employee_id = @EmployeeId",
+                new { PasswordHash = passwordHash, EmployeeId = employeeId }, transaction);
+
+            await AuditWriter.AddAsync(connection, transaction, new AuditEntry(
+                actorId, AuditEvents.AccountPasswordReset, "employee",
+                employeeId.ToString(CultureInfo.InvariantCulture),
+                null, AuditWriter.Json(new { name = fullName }), null));
 
             await transaction.CommitAsync();
         }

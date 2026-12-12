@@ -98,13 +98,13 @@ public async Task<LoginUser?> FindByEmailAsync(string email)
 ### Step 5: Check the password
 📄 [Controllers/AccountController.cs:44-45](../Controllers/AccountController.cs#L44-L45)
 ```csharp
-if (user == null || !PasswordMatches(model.Password, user.PasswordHash))
+if (user == null || !PasswordPolicy.Verify(model.Password, user.PasswordHash))
     return LoginFailed(model, "Invalid email or password.");
 ```
 - `user == null` means the email doesn't exist.
-- `!PasswordMatches(...)` means the password is wrong. That check is 📄 [Controllers/AccountController.cs:118-128](../Controllers/AccountController.cs#L118-L128):
+- `!PasswordPolicy.Verify(...)` means the password is wrong. That check is in 📄 [Services/PasswordPolicy.cs](../Services/PasswordPolicy.cs), shared with the Change Password page and the admin password reset:
 ```csharp
-private static bool PasswordMatches(string password, string passwordHash)
+public static bool Verify(string password, string passwordHash)
 {
     try
     {
@@ -282,16 +282,40 @@ public async Task<IActionResult> Logout()
 
 ---
 
+## Part F: Change Password and the forced first-login change
+
+Every role (Employee, Manager, HR Admin, Super Admin) can change their own password from **Change password** in the profile menu (`_DashboardLayout` / `_AdminLayout`). It opens 📄 [Views/Account/ChangePassword.cshtml](../Views/Account/ChangePassword.cshtml), a standalone page with the same card as Sign In.
+
+### When the change is forced
+`user_accounts.must_change_password` is set to TRUE when:
+- an HR Admin or Super Admin **creates** the account (`AdminAccountRepository.CreateAccountAsync`), or
+- an administrator **resets** the password on Accounts & Profiles (`AdminAccountService.ResetPasswordAsync`, rule R57: HR Admin may reset Employee and Manager accounts; Super Admin may reset every role, including HR Admins and other Super Admins; nobody resets their own password there).
+
+At login (Part D, step 8) the controller adds the claim `roka:must_change_password` to the cookie and redirects to `/Account/ChangePassword` instead of the dashboard. While that claim is present, 📄 [Services/MustChangePasswordFilter.cs](../Services/MustChangePasswordFilter.cs) (registered for every controller in `Program.cs`) sends any other page back to Change Password, and AJAX calls get a 403. Only Change Password, Log out, Login and Access Denied stay open.
+
+### Saving the new password (rule R56)
+`POST /Account/ChangePassword` checks, in order:
+1. The employee record and the login are both Active.
+2. The current (or temporary) password matches the stored hash.
+3. The new password follows `PasswordPolicy.Validate` (8–64 characters, at least one letter and one number).
+4. The confirmation matches, and the new password differs from the current one.
+
+Then `UserRepository.ChangeOwnPasswordAsync` saves the new hash, sets `must_change_password = FALSE` and `password_changed_at = NOW()`, and writes the audit event `account.password_changed` in one transaction. The cookie is issued again without the forced-change claim (keeping "Remember me"), and the user lands on their dashboard with the notice "Your password was changed."
+
+---
+
 ## Summary: which line decides each outcome
 
 | Outcome | Deciding code | Location |
 |---|---|---|
 | Form not filled in | `if (!ModelState.IsValid)` | [AccountController.cs:35](../Controllers/AccountController.cs#L35) |
-| Invalid email or password | `if (user == null \|\| !PasswordMatches(...))` | [AccountController.cs:44](../Controllers/AccountController.cs#L44) |
+| Invalid email or password | `if (user == null \|\| !PasswordPolicy.Verify(...))` | [AccountController.cs:44](../Controllers/AccountController.cs#L44) |
 | Account inactive | `if (user.EmploymentStatus != "Active" \|\| user.AccountStatus != "Active")` | [AccountController.cs:48](../Controllers/AccountController.cs#L48) |
 | Role has no dashboard | `if (user.AccessRole != "Employee" && ...)` | [AccountController.cs:52](../Controllers/AccountController.cs#L52) |
 | Logged in | `HttpContext.SignInAsync(...)` | [AccountController.cs:66](../Controllers/AccountController.cs#L66) |
 | Logged out | `HttpContext.SignOutAsync(...)` | [AccountController.cs:82](../Controllers/AccountController.cs#L82) |
+| Must change password first | `if (user.MustChangePassword) return RedirectToAction(nameof(ChangePassword));` | [AccountController.cs](../Controllers/AccountController.cs) |
+| Any page while a change is required | `MustChangePasswordFilter.OnActionExecuting` | [Services/MustChangePasswordFilter.cs](../Services/MustChangePasswordFilter.cs) |
 
 ---
 

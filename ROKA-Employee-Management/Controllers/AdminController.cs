@@ -115,6 +115,14 @@ public class AdminController : Controller
         return StatusCode(result.StatusCode, new { message = result.Message });
     }
 
+    // POST /Admin/ResetPassword ("Reset password" popup in the directory)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetPassword([FromForm] int employeeId, [FromForm] string? newPassword)
+    {
+        var result = await _accounts.ResetPasswordAsync(CurrentEmployeeId, employeeId, newPassword);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
     // ------------------------------------------------------------------
     // Leave Configuration (the buttons are wired up by wwwroot/js/leaveconfig.js)
     // ------------------------------------------------------------------

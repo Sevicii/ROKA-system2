@@ -6,6 +6,7 @@
 *@
 @{
     var accessDenied = TempData[AccountController.AccessDeniedKey] as string;
+    var accountNotice = TempData[AccountController.NoticeKey] as string;   // e.g. "Your password was changed."
 }
 @if (!string.IsNullOrEmpty(accessDenied))
 {
@@ -13,6 +14,14 @@
          role="alert" aria-live="assertive">
         <strong class="dash-toast-title">Access denied.</strong>
         <span>@accessDenied</span>
+        <button type="button" class="dash-toast-close" data-toast-close aria-label="Dismiss">&times;</button>
+    </div>
+}
+@if (!string.IsNullOrEmpty(accountNotice))
+{
+    <div id="account-notice-toast" class="dash-toast dash-toast--top" data-testid="account-notice-toast"
+         role="status" aria-live="polite">
+        <span>@accountNotice</span>
         <button type="button" class="dash-toast-close" data-toast-close aria-label="Dismiss">&times;</button>
     </div>
 }

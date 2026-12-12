@@ -5,7 +5,9 @@ using ROKA_Employee_Management.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
+// MustChangePasswordFilter: a user who must change their password (new account or admin reset)
+// can only open the Change Password page until they do (see Services/MustChangePasswordFilter.cs).
+builder.Services.AddControllersWithViews(options => options.Filters.Add<MustChangePasswordFilter>());
 
 // Database (Dapper): UserRepository holds the SQL for the login page.
 // It reads ConnectionStrings:DefaultConnection itself (see Data/UserRepository.cs).

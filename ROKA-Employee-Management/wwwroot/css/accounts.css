@@ -338,7 +338,7 @@
 .acct-actions {
     display: flex;
     align-items: center;
-    gap: 1.75rem;
+    gap: 1.25rem;   /* room for View, Edit, Reset password and the switch */
 }
 
 .acct-link {
@@ -352,6 +352,7 @@
     background: transparent;
     border: 0;
     border-radius: 0.3rem;
+    white-space: nowrap;
     cursor: pointer;
 }
 
@@ -518,8 +519,33 @@ select.acct-input {
     color: var(--roka-text-muted);
 }
 
-#acct-form-error {
+#acct-form-error,
+#acct-reset-error {
     margin-top: 1rem;
+}
+
+/* ---------- Reset password popup + protected (Super Admin) rows ---------- */
+
+.acct-reset-dialog {
+    width: 34rem;
+}
+
+    .acct-reset-dialog .acct-field {
+        margin-top: 1.25rem;
+    }
+
+.acct-protected {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    height: 1.55rem;
+    padding: 0 0.6rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #4a5e78;
+    background: #eef1f5;
+    border-radius: 999px;
+    cursor: default;
 }
 
 /* ---------- Responsive ---------- */

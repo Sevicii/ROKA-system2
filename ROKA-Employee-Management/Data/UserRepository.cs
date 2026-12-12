@@ -39,7 +39,8 @@ namespace ROKA_Employee_Management.Data
                        e.access_role                            AS AccessRole,
                        e.employment_status                      AS EmploymentStatus,
                        ua.account_status                        AS AccountStatus,
-                       ua.password_hash                         AS PasswordHash
+                       ua.password_hash                         AS PasswordHash,
+                       ua.must_change_password                  AS MustChangePassword
                   FROM user_accounts ua
                   JOIN employees e ON e.employee_id = ua.employee_id
                  WHERE ua.login_email = @Email";
@@ -49,6 +50,52 @@ namespace ROKA_Employee_Management.Data
 
             // login_email is UNIQUE in the database, so there is at most one row.
             return await connection.QuerySingleOrDefaultAsync<LoginUser>(sql, new { Email = email.Trim() });
+        }
+
+        /// <summary>The login account of one employee (for the Change Password page). Null when they have no login.</summary>
+        public async Task<LoginUser?> FindByIdAsync(int employeeId)
+        {
+            const string sql = @"
+                SELECT e.employee_id                            AS EmployeeId,
+                       CONCAT(e.first_name, ' ', e.last_name)   AS FullName,
+                       ua.login_email                           AS Email,
+                       e.access_role                            AS AccessRole,
+                       e.employment_status                      AS EmploymentStatus,
+                       ua.account_status                        AS AccountStatus,
+                       ua.password_hash                         AS PasswordHash,
+                       ua.must_change_password                  AS MustChangePassword
+                  FROM user_accounts ua
+                  JOIN employees e ON e.employee_id = ua.employee_id
+                 WHERE ua.employee_id = @EmployeeId";
+
+            using var connection = new MySqlConnection(_connectionString);
+            return await connection.QuerySingleOrDefaultAsync<LoginUser>(sql, new { EmployeeId = employeeId });
+        }
+
+        /// <summary>
+        /// Saves the user's own new password: new hash, the forced-change flag cleared and the change time,
+        /// together with its audit event in one transaction. The audit entry never holds the password or hash.
+        /// </summary>
+        public async Task ChangeOwnPasswordAsync(int employeeId, string fullName, string passwordHash)
+        {
+            using var connection = new MySqlConnection(_connectionString);
+            await connection.OpenAsync();
+            await using var transaction = await connection.BeginTransactionAsync();
+
+            await connection.ExecuteAsync(@"
+                UPDATE user_accounts
+                   SET password_hash = @PasswordHash,
+                       must_change_password = FALSE,
+                       password_changed_at = NOW()
+                 WHERE employee_id = @EmployeeId",
+                new { PasswordHash = passwordHash, EmployeeId = employeeId }, transaction);
+
+            await AuditWriter.AddAsync(connection, transaction, new AuditEntry(
+                employeeId, AuditEvents.AccountPasswordChanged, "employee",
+                employeeId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                null, AuditWriter.Json(new { name = fullName }), null));
+
+            await transaction.CommitAsync();
         }
     }
 }

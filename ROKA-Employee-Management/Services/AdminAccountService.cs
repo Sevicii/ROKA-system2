@@ -17,6 +17,8 @@ namespace ROKA_Employee_Management.Services
     ///                      Nobody may assign the Super Admin role or change a Super Admin account here,
     ///                      and nobody may change their own account (role, status) on this page.
     ///                    The page hides the HR Admin choices from HR Admins (AdminAccountsViewModel.CanManageHrAdmins).
+    ///                    Super Admin rows are listed for Super Admins (so their passwords can be reset, R57),
+    ///                    but their profile, role and status stay protected (AccountRow.IsProtected).
     /// R16 Valid fields   Names, job title, email, role (Employee / Manager / HR Admin), wage, employment type,
     ///                    hire date and (when creating) the temporary password follow the limits below.
     /// R17 Reporting line A Manager or HR Admin reports to nobody. An Employee may report to one Active Manager
@@ -28,12 +30,16 @@ namespace ROKA_Employee_Management.Services
     ///                    manager of a department, or have Pending requests assigned to them.
     /// R20 Status         Activate / deactivate switches the login AND the employee record together,
     ///                    because login needs both to be Active (AccountController.Login).
+    /// R57 Password reset An administrator sets a new temporary password for someone else's login:
+    ///                      HR Admin    may reset Employee and Manager passwords.
+    ///                      Super Admin may reset every role, other Super Admins included.
+    ///                    Nobody resets their own password here (they use Change password in the profile menu).
+    ///                    The password follows PasswordPolicy; the account must change it at the next login
+    ///                    (user_accounts.must_change_password), and the reset is audited without the password.
+    ///                    New accounts are created with must_change_password too.
     /// </summary>
     public class AdminAccountService
     {
-        // Same cost as the demo hashes in the seed scripts ($2a$11$...).
-        private const int PasswordWorkFactor = 11;
-
         private static readonly Regex EmailPattern = new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled);
 
         private readonly AdminAccountRepository _accounts;
@@ -54,10 +60,18 @@ namespace ROKA_Employee_Management.Services
         public async Task<AdminAccountsViewModel> BuildPageAsync(int adminId)
         {
             var actor = await _requests.GetRequesterAsync(adminId);
-            var canManageHrAdmins = Roles.IsSuperAdmin(actor?.AccessRole);   // R15: HR Admin rows and choices for Super Admins only
+            var actorRole = actor?.AccessRole ?? string.Empty;
+            var canManageHrAdmins = Roles.IsSuperAdmin(actorRole);   // R15: HR Admin (and Super Admin) rows and choices for Super Admins only
 
             var stats = await _accounts.GetStatsAsync(canManageHrAdmins);
-            var rows = await _accounts.GetDirectoryAsync(canManageHrAdmins);
+            var rows = await _accounts.GetDirectoryAsync(canManageHrAdmins, includeSuperAdmins: canManageHrAdmins);
+            foreach (var row in rows)
+            {
+                row.IsProtected = row.AccessRole == Roles.SuperAdmin;                         // R15
+                row.CanResetPassword = CanResetPassword(actorRole, row.AccessRole)            // R57
+                                       && row.EmployeeId != adminId
+                                       && row.AccountStatus != null;
+            }
             var departments = await _accounts.GetDepartmentsAsync();
             var managers = await _accounts.GetManagersAsync();
             var dashboard = await _admin.GetStatsAsync(adminId);   // only for the notification bell
@@ -91,14 +105,8 @@ namespace ROKA_Employee_Management.Services
                 return CannotAssign(values.AccessRole);
 
             var password = input.Password ?? string.Empty;
-            if (password.Length < AccountRules.MinPasswordLength
-                || password.Length > AccountRules.MaxPasswordLength
-                || !password.Any(char.IsLetter)
-                || !password.Any(char.IsDigit))
-            {
-                return RequestResult.Invalid(
-                    $"The temporary password needs {AccountRules.MinPasswordLength}-{AccountRules.MaxPasswordLength} characters with at least one letter and one number.");
-            }
+            if (PasswordPolicy.Validate(password) != null)
+                return RequestResult.Invalid($"The temporary password needs {PasswordPolicy.Requirement}.");
 
             var department = await _accounts.GetActiveDepartmentAsync(values.DepartmentId);
             if (department == null) return RequestResult.Invalid("Choose an active department.");
@@ -109,13 +117,13 @@ namespace ROKA_Employee_Management.Services
             if (await _accounts.EmailInUseAsync(values.Email, 0))                  // R18
                 return RequestResult.Conflict("That email address is already used by another account.");
 
-            var hash = BCrypt.Net.BCrypt.HashPassword(password, PasswordWorkFactor);
+            var hash = PasswordPolicy.Hash(password);
             var created = await _accounts.CreateAccountAsync(values, hash, adminId);
             if (created == null)
                 return RequestResult.Conflict("That email address or employee number was just taken. Please try again.");
 
             return RequestResult.Success(
-                $"Account created for {values.FirstName} {values.LastName} ({created.EmployeeNo}). Give them the temporary password you set.");
+                $"Account created for {values.FirstName} {values.LastName} ({created.EmployeeNo}). Give them the temporary password you set. They will be asked to change it at first login.");
         }
 
         // =====================================================================
@@ -198,6 +206,38 @@ namespace ROKA_Employee_Management.Services
         }
 
         // =====================================================================
+        // Reset password (R57)
+        // =====================================================================
+
+        public async Task<RequestResult> ResetPasswordAsync(int adminId, int employeeId, string? newPassword)
+        {
+            var (denied, actorRole) = await CheckAdminAsync(adminId);             // R14
+            if (denied != null) return denied;
+
+            var target = await _accounts.GetAccountAsync(employeeId);
+            if (target == null || target.AccountStatus == null) return RequestResult.NotFound();
+
+            if (target.EmployeeId == adminId)                                      // R57
+                return RequestResult.Forbidden("You can't reset your own password here. Use Change password in your profile menu.");
+            if (!CanResetPassword(actorRole, target.AccessRole))
+            {
+                return RequestResult.Forbidden(target.AccessRole switch
+                {
+                    Roles.HrAdmin => "Only a Super Admin can reset HR Admin passwords.",
+                    Roles.SuperAdmin => "Only a Super Admin can reset Super Admin passwords.",
+                    _ => "You can't reset this account's password."
+                });
+            }
+
+            var passwordError = PasswordPolicy.Validate(newPassword);
+            if (passwordError != null) return RequestResult.Invalid(passwordError);
+
+            await _accounts.ResetPasswordAsync(target.EmployeeId, target.FullName, PasswordPolicy.Hash(newPassword!), adminId);
+            return RequestResult.Success(
+                $"Password reset for {target.FullName}. Give them the temporary password; they must change it at their next login.");
+        }
+
+        // =====================================================================
         // The rules, one small method each
         // =====================================================================
 
@@ -218,6 +258,14 @@ namespace ROKA_Employee_Management.Services
             Roles.Employee or Roles.Manager => Roles.IsAdmin(actorRole),
             Roles.HrAdmin => Roles.IsSuperAdmin(actorRole),
             _ => false   // Super Admin is never assigned here
+        };
+
+        /// <summary>R57: whose password this administrator may reset (the caller also excludes their own account).</summary>
+        public static bool CanResetPassword(string actorRole, string targetRole) => targetRole switch
+        {
+            Roles.Employee or Roles.Manager => Roles.IsAdmin(actorRole),
+            Roles.HrAdmin or Roles.SuperAdmin => Roles.IsSuperAdmin(actorRole),
+            _ => false
         };
 
         /// <summary>R15: may this administrator change this existing account at all?</summary>

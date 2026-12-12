@@ -7,7 +7,7 @@
 -- Script order (the number is the run order):
 --   01 this script                      always (fresh database)
 --   02 seed login accounts              always (demo data)
---   03, 04, 07 upgrades                 ONLY for a database created before they existed;
+--   03, 04, 07, 09 upgrades             ONLY for a database created before they existed;
 --                                       this script already contains their changes
 --   05 seed admin demo                  optional demo data for the Admin pages
 --   06 seed review queue demo           optional, needs 05
@@ -230,7 +230,12 @@ CREATE TABLE undertime_requests (
 
 -- -----------------------------------------------------------------------------
 -- 8 User accounts (at most one login per employee; the role lives on employees)
---   account_status: 'Active' / 'Inactive'
+--   account_status:       'Active' / 'Inactive'
+--   must_change_password: TRUE after an administrator creates the account or resets
+--                         its password; the user must choose a new password at next
+--                         login before using anything else (cleared by the user's own change)
+--   password_changed_at:  last change by the owner or reset by an administrator
+--                         (NULL = unchanged since the account was created)
 -- -----------------------------------------------------------------------------
 CREATE TABLE user_accounts (
     user_account_id         INT           NOT NULL AUTO_INCREMENT,
@@ -238,6 +243,8 @@ CREATE TABLE user_accounts (
     login_email             VARCHAR(254)  NOT NULL,
     password_hash           VARCHAR(512)  NOT NULL,
     account_status          VARCHAR(10)   NOT NULL DEFAULT 'Inactive',
+    must_change_password    BOOLEAN       NOT NULL DEFAULT FALSE,
+    password_changed_at     DATETIME      NULL,
     created_by_employee_id  INT           NULL,
     created_at              DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
 

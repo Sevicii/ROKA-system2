@@ -3,13 +3,16 @@
 // Access-denied notice (Views/Shared/_AccessDeniedToast.cshtml): shown once after someone
 // opened a page for another role and was sent back to their own dashboard.
 // It closes by itself after a few seconds, or with its x button.
+// The same partial also shows one-time account notices (for example "Your password was changed.").
 (() => {
-    const toast = document.getElementById('access-denied-toast');
-    if (!toast) return;
+    ['access-denied-toast', 'account-notice-toast'].forEach(id => {
+        const toast = document.getElementById(id);
+        if (!toast) return;
 
-    const close = () => { toast.hidden = true; };
-    toast.querySelector('[data-toast-close]')?.addEventListener('click', close);
-    window.setTimeout(close, 8000);
+        const close = () => { toast.hidden = true; };
+        toast.querySelector('[data-toast-close]')?.addEventListener('click', close);
+        window.setTimeout(close, 8000);
+    });
 })();
 
 // Leave request attachments (RequestService R10, AttachmentService R10 / R11).

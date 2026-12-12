@@ -76,7 +76,10 @@ namespace ROKA_Employee_Management.Services
             [AuditEvents.RoutingClaimed] = new[] { "assignedReviewerId" },
             [AuditEvents.RoutingReassigned] = new[] { "assignedReviewerId" },
             [AuditEvents.CoverageFallbackChanged] = new[] { "fallbackManager" },
-            [AuditEvents.BalanceUpdated] = new[] { "entitlement", "carryover", "adjustment" }
+            [AuditEvents.BalanceUpdated] = new[] { "entitlement", "carryover", "adjustment" },
+            // A password event only stores the person's name (for the summary); there is no field change to show.
+            [AuditEvents.AccountPasswordReset] = Array.Empty<string>(),
+            [AuditEvents.AccountPasswordChanged] = Array.Empty<string>()
         };
 
         private readonly AuditLogRepository _audit;
@@ -451,6 +454,12 @@ namespace ROKA_Employee_Management.Services
 
                 case AuditEvents.AccountDeactivated:
                     return $"Deactivated account of {name}";
+
+                case AuditEvents.AccountPasswordReset:
+                    return $"Reset password of {name}";
+
+                case AuditEvents.AccountPasswordChanged:
+                    return $"{name} changed their own password";
 
                 case AuditEvents.LeaveTypeCreated:
                     return $"Created leave type {name} ({Val(newValues, "entitlementDays")} days by default)";

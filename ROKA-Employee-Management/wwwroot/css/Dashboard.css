@@ -673,6 +673,30 @@ body {
     margin: 0.75rem 0 0;
 }
 
+/* "Change password" in the profile menu (opens /Account/ChangePassword) */
+.dash-change-password {
+    display: flex;
+    align-items: center;
+    height: 3.25rem;
+    margin: 0.75rem 0 0;
+    padding: 0 1rem;
+    font-size: 1.0625rem;
+    font-weight: 500;
+    color: #11416f;
+    text-decoration: none;
+    background: #e8f0f7;
+    border-radius: 0.5rem;
+}
+
+    .dash-change-password:hover {
+        background: #d9e6f2;
+    }
+
+    .dash-change-password:focus-visible {
+        outline: 0.125rem solid #11416f;
+        outline-offset: 0.125rem;
+    }
+
 .dash-logout {
     display: block;
     width: 100%;

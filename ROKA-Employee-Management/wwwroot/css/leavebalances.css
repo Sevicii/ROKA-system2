@@ -33,6 +33,15 @@
     min-width: 13rem;
 }
 
+/* .lc-add-button has a fixed 11.7rem width sized for LeaveConfig's short "Add Leave Type" label.
+   "Create Missing Balances (N)" is longer, so let this button grow to fit its text (it never wraps). */
+.lb-actions .lc-add-button {
+    width: auto;
+    min-width: 11.7rem;
+    max-width: 100%;
+    padding: 0 1.25rem;
+}
+
 .lb-actions .lc-add-button:disabled {
     opacity: 0.55;
     cursor: not-allowed;

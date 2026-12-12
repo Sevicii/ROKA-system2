@@ -80,6 +80,14 @@ public class AccountRow
     public string? AccountStatus { get; set; }
     public DateTime? CreatedAt { get; set; }
 
+    // ---------------- Set by Services/AdminAccountService.cs (not read from SQL) ----------------
+
+    /// <summary>True when the viewer may reset this person's password (AdminAccountService R57).</summary>
+    public bool CanResetPassword { get; set; }
+
+    /// <summary>A Super Admin row: listed for Super Admins, but profile, role and status can't be changed here (R15).</summary>
+    public bool IsProtected { get; set; }
+
     // ---------------- Prepared for the page ----------------
 
     public string FullName => $"{FirstName} {LastName}";
@@ -88,7 +96,7 @@ public class AccountRow
     public bool IsActive => EmploymentStatus == "Active" && AccountStatus == "Active";
     public string StatusLabel => IsActive ? "Active" : "Inactive";
 
-    /// <summary>"Employee", "Manager" or "HR Admin" (the stored value "Admin" is shown as HR Admin).</summary>
+    /// <summary>"Employee", "Manager", "HR Admin" or "Super Admin" (the stored value "Admin" is shown as HR Admin).</summary>
     public string RoleLabel => ROKA_Employee_Management.Services.Roles.Label(AccessRole);
 
     /// <summary>"Engineering · Fallback: Engineering" for a Manager, "Engineering · Mgr: Alex Mercer" for an Employee.</summary>
@@ -97,6 +105,8 @@ public class AccountRow
         get
         {
             const string dot = " · ";
+            if (AccessRole == ROKA_Employee_Management.Services.Roles.SuperAdmin)
+                return DepartmentName + dot + "Super Admin";
             if (AccessRole == ROKA_Employee_Management.Services.Roles.HrAdmin)
                 return DepartmentName + dot + "HR Admin";
             if (AccessRole == "Manager")

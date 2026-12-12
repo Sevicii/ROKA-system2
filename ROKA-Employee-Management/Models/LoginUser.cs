@@ -9,5 +9,8 @@ namespace ROKA_Employee_Management.Models
         public string EmploymentStatus { get; set; } = string.Empty;
         public string AccountStatus { get; set; } = string.Empty;
         public string PasswordHash { get; set; } = string.Empty;
+
+        /// <summary>user_accounts.must_change_password: set when an admin created the account or reset its password.</summary>
+        public bool MustChangePassword { get; set; }
     }
 }

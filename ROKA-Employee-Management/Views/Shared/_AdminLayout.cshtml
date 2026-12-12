@@ -182,6 +182,10 @@
                                 <p id="dash-profile-email" class="dash-profile-email" data-testid="dash-profile-email">@adminEmail</p>
                                 <p id="dash-profile-role" class="dash-profile-email" data-testid="dash-profile-role">@ROKA_Employee_Management.Services.Roles.Label(User.FindFirst(ClaimTypes.Role)?.Value)</p>
                             </div>
+                            <a id="dash-change-password-link" class="dash-change-password" data-testid="dash-change-password-link"
+                               role="menuitem" href="@Url.Action("ChangePassword", "Account")">
+                                Change password
+                            </a>
                             <form id="dash-logout-form" class="dash-logout-form" method="post"
                                   asp-controller="Account" asp-action="Logout">
                                 <button id="dash-logout-button" class="dash-logout" data-testid="dash-logout-button"
