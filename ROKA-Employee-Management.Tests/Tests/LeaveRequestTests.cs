@@ -5,7 +5,7 @@ using ROKA_Employee_Management.Tests.Pages;
 namespace ROKA_Employee_Management.Tests.Tests;
 
 /// <summary>
-/// Feature F-01 Leave Request — test cases TC-01 to TC-05 of test plan TP-001 (Section 7.1 / 8).
+/// Feature F-01 Leave Request — test cases TC-01 to TC-08 of test plan TP-001 (Section 7.1 / 8).
 /// Each test follows the numbered procedure of its test case.
 /// </summary>
 [TestFixture]
@@ -218,6 +218,119 @@ public class LeaveRequestTests : EmployeeTestBase
             // Step 6: The 1–2 Jan segment is linked to the 30–31 Dec segment.
             Assert.That(jan.LinkedLeaveRequestId, Is.EqualTo(dec.Id), "The January segment must link to the December segment.");
             Assert.That(dec.LinkedLeaveRequestId, Is.Null, "The first segment is the original request (no link).");
+        }
+    }
+
+    [Test, Order(6)]
+    [Category("FR-06"), Category("Negative Testing"), Category("Boundary Value Analysis")]
+    [Description("TC-06: Submit leave that starts yesterday. Expected: the browser blocks it, the server refuses it; no leave request is saved.")]
+    public async Task TC_06_LeaveStartingInThePast_IsRejected()
+    {
+        var yesterday = TestDates.Yesterday;
+
+        var leavePage = await OpenLeaveFormAsync();
+
+        // Step 2: Select Vacation Leave; enter yesterday as start and end date, and a reason.
+        await leavePage.FillAsync(VacationLeave, yesterday, yesterday, "Forgot to file");
+
+        // Step 3: Attempt to submit; the browser refuses a date before today and nothing is sent.
+        var urlBefore = Page.Url;
+        await leavePage.TrySubmitBlockedByBrowserAsync();
+        Assert.That(await leavePage.IsStartBeforeAllowedMinimumAsync(), Is.True,
+            "The start date box must refuse a date before today.");
+        Assert.That(await leavePage.GetStartValidationMessageAsync(), Is.Not.Empty);
+        Assert.That(Page.Url, Is.EqualTo(urlBefore), "The form must not be sent with a past start date.");
+
+        // Step 4: Bypass the browser limit and submit again; the server refuses it with its own message.
+        await leavePage.RemoveBrowserDateLimitsAsync();
+        await leavePage.SubmitAsync();
+        await Expect(leavePage.ValidationSummary).ToContainTextAsync("The start date cannot be in the past.");
+        await Expect(leavePage.SuccessNotice).ToHaveCountAsync(0);
+
+        // Step 5: Open My Requests; no leave request for yesterday exists.
+        await leavePage.Navigation.OpenLeaveRequestsAsync();
+        await Expect(leavePage.RowsStartingOn(yesterday)).ToHaveCountAsync(0);
+        Assert.That(await TestDatabase.GetLeaveRequestsAsync(yesterday, yesterday), Is.Empty,
+            $"No leave request may be stored for {TestDates.Show(yesterday)}.");
+    }
+
+    [Test, Order(7)]
+    [Category("FR-07"), Category("Negative Testing"), Category("Boundary Value Analysis")]
+    [Description("TC-07: Submit an 11-day leave when only 10 days are available. Expected: rejected with an insufficient-balance message; nothing saved; balance unchanged.")]
+    public async Task TC_07_LeaveExceedingAvailableBalance_IsRejected()
+    {
+        var start = TestDates.ElevenDayLeaveStart;
+        var end = start.AddDays(10); // 11 calendar days
+        var year = start.Year;
+
+        var leavePage = await OpenLeaveFormAsync();
+
+        // Step 2: Select Vacation Leave; the balance card shows 10 of 10 days left.
+        await leavePage.SelectLeaveTypeAsync(VacationLeave);
+        await Expect(leavePage.BalanceCard(VacationLeave, year)).ToContainTextAsync("10/10 Days Left");
+
+        // Step 3: Enter the 11-day span and a reason; the form calculates 11 days.
+        await leavePage.EnterDatesAsync(start, end);
+        await leavePage.EnterReasonAsync("Extended vacation");
+        await Expect(leavePage.CalculatedDuration).ToHaveTextAsync("Calculated Duration: 11 Days");
+
+        // Step 4: Submit; the server refuses: 11 days asked, only 10 available.
+        await leavePage.SubmitAsync();
+        await Expect(leavePage.ValidationSummary).ToContainTextAsync(
+            new Regex($@"asked for 11 day\(s\) of {VacationLeave} in {year}, but only 10 day\(s\) are available", RegexOptions.IgnoreCase));
+        await Expect(leavePage.SuccessNotice).ToHaveCountAsync(0);
+
+        // Step 5: No leave request for those days exists; the remaining balance is still 10.
+        await leavePage.Navigation.OpenLeaveRequestsAsync();
+        await Expect(leavePage.RowsStartingOn(start)).ToHaveCountAsync(0);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await TestDatabase.GetLeaveRequestsAsync(start, end), Is.Empty);
+            Assert.That(await TestDatabase.GetRemainingVacationLeaveAsync(year), Is.EqualTo(10));
+        }
+    }
+
+    [Test, Order(8)]
+    [Category("FR-07"), Category("FR-04"), Category("Boundary Value Analysis"), Category("Data Verification")]
+    [Description("TC-08: Submit a 10-day leave when exactly 10 days are available. Expected: saved as Pending; 10 days; allowance 8,000.00.")]
+    public async Task TC_08_LeaveEqualToAvailableBalance_IsAccepted()
+    {
+        var start = TestDates.TenDayLeaveStart;
+        var end = start.AddDays(9); // 10 calendar days
+        var year = start.Year;
+
+        var leavePage = await OpenLeaveFormAsync();
+
+        // Step 2: Select Vacation Leave; 10 of 10 days left.
+        await leavePage.SelectLeaveTypeAsync(VacationLeave);
+        await Expect(leavePage.BalanceCard(VacationLeave, year)).ToContainTextAsync("10/10 Days Left");
+
+        // Step 3: Enter the 10-day span and a reason; 10 days and an estimate of 8,000.00 are shown.
+        await leavePage.EnterDatesAsync(start, end);
+        await leavePage.EnterReasonAsync("Annual family trip");
+        await Expect(leavePage.CalculatedDuration).ToHaveTextAsync("Calculated Duration: 10 Days");
+        await Expect(leavePage.EstimatedAllowance).ToContainTextAsync("8,000.00");
+
+        // Step 4: Submit; saved with a success confirmation.
+        await leavePage.SubmitAsync();
+        await Expect(leavePage.ValidationSummary).ToBeEmptyAsync();
+        await Expect(leavePage.SuccessNotice).ToContainTextAsync("submitted");
+
+        // Step 5: Listed as Pending with 10 days and an allowance of 8,000.00.
+        var rows = leavePage.RowsFor(start, end);
+        await Expect(rows).ToHaveCountAsync(1);
+        var row = leavePage.Row(rows);
+        await Expect(row.Status).ToHaveTextAsync("Pending");
+        await Expect(row.DatesOrInterval).ToHaveTextAsync($"{TestDates.Show(start)} – {TestDates.Show(end)} (10 days)");
+        await Expect(row.AllowanceOrDuration).ToHaveTextAsync(new Regex(@"^₱\s?8,000\.00$"));
+
+        var stored = (await TestDatabase.GetLeaveRequestsAsync(start, end)).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(stored.RequestedDays, Is.EqualTo(10));
+            Assert.That(stored.Allowance, Is.EqualTo(8000.00m));
+            Assert.That(stored.Status, Is.EqualTo("Pending"));
+            Assert.That(stored.BalanceYear, Is.EqualTo(year));
         }
     }
 }

@@ -11,9 +11,11 @@ namespace ROKA_Employee_Management.Tests.Infrastructure;
 /// so saved requests from one test never overlap another.
 ///
 /// Layout, counted in days from <see cref="Base"/> (always a Monday, at least 7 days ahead):
-///   Leave      TC-03 = +0, TC-01 = +1..+2, TC-04 = +3 (Thu)..+6 (Sun), TC-02 = +14 / +13
-///   Overtime   TC-06..TC-09 = +7..+10, TC-10 = +11 22:00 to +12 02:00
-///   Undertime  TC-11..TC-15 = +21..+25
+///   Leave      TC-03 = +0, TC-01 = +1..+2, TC-04 = +3 (Thu)..+6 (Sun), TC-02 = +14 / +13,
+///              TC-08 = 10 days from +35, TC-07 = 11 days right after TC-08 (see LongLeaveStart)
+///   Overtime   TC-09..TC-12 = +7..+10, TC-13 = +11 22:00 to +12 02:00, TC-14 = +15, TC-16 = +16
+///   Undertime  TC-17..TC-21 = +21..+25, TC-22 = +26, TC-24 = +27, TC-25 = +28
+///   Past       TC-06, TC-15, TC-23 = yesterday (must be refused)
 ///   Year end   TC-05 = 30 Dec to 2 Jan of the first year whose 30 Dec is after all of the above.
 /// </summary>
 public static class TestDates
@@ -35,8 +37,36 @@ public static class TestDates
     public static DateOnly YearEndStart => new(YearEndYear, 12, 30);
     public static DateOnly YearEndEnd => new(YearEndYear + 1, 1, 2);
 
-    /// <summary>Years that need a 10-day Vacation Leave balance for the dates above.</summary>
-    public static int[] BalanceYears => [Today.Year, Today.Year + 1, Today.Year + 2];
+    /// <summary>Yesterday: used by the "start in the past" cases (TC-06, TC-15, TC-23).</summary>
+    public static DateOnly Yesterday => Today.AddDays(-1);
+
+    public static DateTime YesterdayAt(int hour, int minute = 0) => Yesterday.ToDateTime(new TimeOnly(hour, minute));
+
+    /// <summary>Start of the 10-day leave (TC-08, at the balance limit).</summary>
+    public static DateOnly TenDayLeaveStart => LongLeaveStart(Day(35), 10);
+
+    /// <summary>Start of the 11-day leave (TC-07, one day over the balance), after the TC-08 days.</summary>
+    public static DateOnly ElevenDayLeaveStart => LongLeaveStart(TenDayLeaveStart.AddDays(10 + 2), 11);
+
+    /// <summary>
+    /// First day on or after <paramref name="from"/> where a leave of <paramref name="days"/> days stays
+    /// in one calendar year (so it is checked against one balance) and does not touch the TC-05 year-end span.
+    /// </summary>
+    public static DateOnly LongLeaveStart(DateOnly from, int days)
+    {
+        var start = from;
+        while (true)
+        {
+            var end = start.AddDays(days - 1);
+            var sameYear = end.Year == start.Year;
+            var touchesYearEnd = start <= YearEndEnd && end >= YearEndStart;
+            if (sameYear && !touchesYearEnd) return start;
+            start = start.AddDays(1);
+        }
+    }
+
+    /// <summary>Years that need a 10-day Vacation Leave balance for the dates above (last year covers "yesterday" on 1 Jan).</summary>
+    public static int[] BalanceYears => [Today.Year - 1, Today.Year, Today.Year + 1, Today.Year + 2];
 
     /// <summary>"Dec 14, 2026" — the format the request tables use.</summary>
     public static string Show(DateOnly date) => date.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);

@@ -45,6 +45,25 @@ public abstract class RequestFormPage(IPage page, string requestType)
     /// <summary>Clicks Submit when the browser is expected to block it (required field empty).</summary>
     public async Task TrySubmitBlockedByBrowserAsync() => await SubmitButton.ClickAsync();
 
+    /// <summary>True when the browser refuses the start value because it is before the earliest allowed date / time (the input's min).</summary>
+    public async Task<bool> IsStartBeforeAllowedMinimumAsync() =>
+        await StartInput.EvaluateAsync<bool>("el => el.validity.rangeUnderflow");
+
+    /// <summary>The browser's own message on the start box ("" when valid).</summary>
+    public async Task<string> GetStartValidationMessageAsync() =>
+        await StartInput.EvaluateAsync<string>("el => el.validationMessage");
+
+    /// <summary>
+    /// Removes the browser-side earliest-date limit (the min attribute) from the start and end boxes,
+    /// so the form can be sent anyway. Used to prove that the server enforces the rule too
+    /// (as it would for an old page left open overnight, or a hand-made request).
+    /// </summary>
+    public async Task RemoveBrowserDateLimitsAsync()
+    {
+        await StartInput.EvaluateAsync("el => el.removeAttribute('min')");
+        await EndInput.EvaluateAsync("el => el.removeAttribute('min')");
+    }
+
     /// <summary>The browser's own required-field message on the reason box ("" when valid).</summary>
     public async Task<string> GetReasonValidationMessageAsync() =>
         await ReasonInput.EvaluateAsync<string>("el => el.validationMessage");
@@ -66,7 +85,7 @@ public abstract class RequestFormPage(IPage page, string requestType)
 /// <summary>One row of a request table, read cell by cell.</summary>
 public class RequestRow(ILocator row, string pageType)
 {
-    public ILocator Locator { get; } = row;
+    public ILocator Locator => row;
     public ILocator Status => row.Locator(".dash-status");
     public ILocator Cells => row.Locator("td");
 
@@ -78,6 +97,16 @@ public class RequestRow(ILocator row, string pageType)
 
     /// <summary>Column 2: leave type (Leave page), date (Overtime / Undertime page) or type (history).</summary>
     public ILocator SecondColumn => Cells.Nth(1);
+
+    /// <summary>Column 5 on the Leave / Overtime / Undertime pages: the reason.</summary>
+    public ILocator Reason => row.Locator(".dash-cell-reason");
+
+    public ILocator ViewButton => row.Locator("[data-action='view']");
+    public ILocator EditButton => row.Locator("[data-action='edit']");
+    public ILocator DeleteButton => row.Locator("[data-action='delete']");
+
+    /// <summary>The request ID shown in column 1, e.g. "OT-0007".</summary>
+    public async Task<string> GetRequestIdAsync() => await row.GetAttributeAsync("data-request-id") ?? string.Empty;
 
     public string PageType => pageType;
 }
