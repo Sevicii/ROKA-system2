@@ -49,6 +49,15 @@ public static class TestDatabase
             ON DUPLICATE KEY UPDATE login_email = VALUES(login_email), password_hash = VALUES(password_hash), account_status = 'Active'",
             new { employeeId, email = TestSettings.EmployeeEmail, hash = PasswordHash }, tx);
 
+        // The forced "change your password" screen (script 09) must not interrupt the tests.
+        var hasMustChange = await db.ExecuteScalarAsync<long>(@"
+            SELECT COUNT(*) FROM information_schema.columns
+             WHERE table_schema = DATABASE() AND table_name = 'user_accounts' AND column_name = 'must_change_password'",
+            transaction: tx) > 0;
+        if (hasMustChange)
+            await db.ExecuteAsync("UPDATE user_accounts SET must_change_password = FALSE WHERE employee_id = @employeeId",
+                new { employeeId }, tx);
+
         // Vacation Leave type and 10-day balances for this year and the next two (see TestDates).
         var leaveTypeId = await db.ExecuteScalarAsync<int?>(
             "SELECT leave_type_id FROM leave_types WHERE leave_type_name = @name", new { name = TestSettings.LeaveType }, tx)
@@ -130,22 +139,44 @@ public static class TestDatabase
     /// <summary>E-001's overtime or undertime requests that start on the given day.</summary>
     public static async Task<List<StoredTimeRequest>> GetTimeRequestsAsync(RequestKind kind, DateOnly day)
     {
-        var table = kind switch
-        {
-            RequestKind.Overtime => "overtime_requests",
-            RequestKind.Undertime => "undertime_requests",
-            _ => throw new ArgumentException("Only Overtime or Undertime have start/end times.", nameof(kind))
-        };
+        var table = TimeTable(kind);
 
         await using var db = Open();
         var sql = $@"
-            SELECT t.start_at AS StartAt, t.end_at AS EndAt, TIMESTAMPDIFF(MINUTE, t.start_at, t.end_at) AS Minutes, t.status AS Status
+            SELECT t.start_at AS StartAt, t.end_at AS EndAt, TIMESTAMPDIFF(MINUTE, t.start_at, t.end_at) AS Minutes, t.status AS Status,
+                   t.reason AS Reason
               FROM {table} t
               JOIN employees e ON e.employee_id = t.employee_id
              WHERE e.employee_no = @no AND DATE(t.start_at) = @day";
         return (await db.QueryAsync<StoredTimeRequest>(sql,
             new { no = TestSettings.EmployeeNo, day = day.ToDateTime(TimeOnly.MinValue) })).ToList();
     }
+
+    /// <summary>
+    /// Precondition for TC-25: marks E-001's time request on <paramref name="day"/> as Approved by the
+    /// test manager E-000, exactly as the manager's Approve button would store it (status, reviewer, time, remarks).
+    /// Returns the number of requests changed.
+    /// </summary>
+    public static async Task<int> ApproveTimeRequestAsync(RequestKind kind, DateOnly day)
+    {
+        var table = TimeTable(kind);
+        await using var db = Open();
+        return await db.ExecuteAsync($@"
+            UPDATE {table} t
+              JOIN employees e ON e.employee_id = t.employee_id
+              JOIN employees m ON m.employee_no = 'E-000'
+               SET t.status = 'Approved', t.reviewed_by = m.employee_id, t.reviewed_at = NOW(),
+                   t.review_remarks = 'Approved (automated test precondition)'
+             WHERE e.employee_no = @no AND DATE(t.start_at) = @day AND t.status = 'Pending'",
+            new { no = TestSettings.EmployeeNo, day = day.ToDateTime(TimeOnly.MinValue) });
+    }
+
+    private static string TimeTable(RequestKind kind) => kind switch
+    {
+        RequestKind.Overtime => "overtime_requests",
+        RequestKind.Undertime => "undertime_requests",
+        _ => throw new ArgumentException("Only Overtime or Undertime have start/end times.", nameof(kind))
+    };
 
     /// <summary>Total - Used for E-001's Vacation Leave in one year (what "remaining credits" means).</summary>
     public static async Task<long> GetRemainingVacationLeaveAsync(int year)
@@ -181,4 +212,5 @@ public class StoredTimeRequest
     public DateTime EndAt { get; set; }
     public long Minutes { get; set; }
     public string Status { get; set; } = string.Empty;
+    public string Reason { get; set; } = string.Empty;
 }

@@ -5,7 +5,7 @@ using ROKA_Employee_Management.Tests.Pages;
 namespace ROKA_Employee_Management.Tests.Tests;
 
 /// <summary>
-/// Feature F-02 Overtime Request — test cases TC-06 to TC-10 of test plan TP-001 (Section 7.2 / 8).
+/// Feature F-02 Overtime Request — test cases TC-09 to TC-16 of test plan TP-001 (Section 7.2 / 8).
 /// </summary>
 [TestFixture]
 [Category("F-02")]
@@ -59,9 +59,9 @@ public class OvertimeRequestTests : EmployeeTestBase
     }
 
     [Test, Order(1)]
-    [Category("FR-06"), Category("FR-07"), Category("Positive Testing"), Category("Data Verification")]
-    [Description("TC-06: Submit valid overtime from 18:00 to 20:00. Expected: saved as Pending; 120 minutes (2 hours).")]
-    public async Task TC_06_SubmitValidOvertime_SavedAsPendingWith120Minutes()
+    [Category("FR-08"), Category("FR-09"), Category("Positive Testing"), Category("Data Verification")]
+    [Description("TC-09: Submit valid overtime from 18:00 to 20:00. Expected: saved as Pending; 120 minutes (2 hours).")]
+    public async Task TC_09_SubmitValidOvertime_SavedAsPendingWith120Minutes()
     {
         await SubmitAndVerifySavedAsync(
             TestDates.At(7, 18), TestDates.At(7, 20),
@@ -70,9 +70,9 @@ public class OvertimeRequestTests : EmployeeTestBase
     }
 
     [Test, Order(2)]
-    [Category("FR-07"), Category("Data Verification")]
-    [Description("TC-07: Submit overtime from 18:00 to 19:45. Expected: 105 minutes (1.75 hours).")]
-    public async Task TC_07_OvertimeDuration_IsCalculatedToTheMinute()
+    [Category("FR-09"), Category("Data Verification")]
+    [Description("TC-10: Submit overtime from 18:00 to 19:45. Expected: 105 minutes (1.75 hours).")]
+    public async Task TC_10_OvertimeDuration_IsCalculatedToTheMinute()
     {
         await SubmitAndVerifySavedAsync(
             TestDates.At(8, 18), TestDates.At(8, 19, 45),
@@ -81,9 +81,9 @@ public class OvertimeRequestTests : EmployeeTestBase
     }
 
     [Test, Order(3)]
-    [Category("FR-08"), Category("Negative Testing"), Category("Boundary Value Analysis")]
-    [Description("TC-08: Submit overtime with an end time earlier than the start time. Expected: rejected; nothing saved.")]
-    public async Task TC_08_OvertimeEndBeforeStart_IsRejected()
+    [Category("FR-10"), Category("Negative Testing"), Category("Boundary Value Analysis")]
+    [Description("TC-11: Submit overtime with an end time earlier than the start time. Expected: rejected; nothing saved.")]
+    public async Task TC_11_OvertimeEndBeforeStart_IsRejected()
     {
         var day = TestDates.Day(9);
         var overtimePage = await OpenOvertimeFormAsync();
@@ -104,9 +104,9 @@ public class OvertimeRequestTests : EmployeeTestBase
     }
 
     [Test, Order(4)]
-    [Category("FR-09"), Category("Negative Testing")]
-    [Description("TC-09: Submit overtime with a blank reason. Expected: required-field validation appears; nothing saved.")]
-    public async Task TC_09_OvertimeWithBlankReason_IsRejected()
+    [Category("FR-11"), Category("Negative Testing")]
+    [Description("TC-12: Submit overtime with a blank reason. Expected: required-field validation appears; nothing saved.")]
+    public async Task TC_12_OvertimeWithBlankReason_IsRejected()
     {
         var day = TestDates.Day(10);
         var overtimePage = await OpenOvertimeFormAsync();
@@ -130,13 +130,101 @@ public class OvertimeRequestTests : EmployeeTestBase
     }
 
     [Test, Order(5)]
-    [Category("FR-10"), Category("Boundary Value Analysis"), Category("Data Verification")]
-    [Description("TC-10: Submit overtime from 22:00 to 02:00 of the next day. Expected: saved as Pending; 240 minutes (4 hours).")]
-    public async Task TC_10_OvertimeCrossingMidnight_SavedWith240Minutes()
+    [Category("FR-12"), Category("Boundary Value Analysis"), Category("Data Verification")]
+    [Description("TC-13: Submit overtime from 22:00 to 02:00 of the next day. Expected: saved as Pending; 240 minutes (4 hours).")]
+    public async Task TC_13_OvertimeCrossingMidnight_SavedWith240Minutes()
     {
         await SubmitAndVerifySavedAsync(
             TestDates.At(11, 22), TestDates.At(12, 2),
             "Overnight system migration",
             expectedInterval: $"22:00 – {TestDates.Show(TestDates.Day(12))} 02:00", expectedDuration: "4 hrs / 240 mins", expectedMinutes: 240);
+    }
+
+    [Test, Order(6)]
+    [Category("FR-10"), Category("Negative Testing"), Category("Boundary Value Analysis")]
+    [Description("TC-14: Submit overtime whose end equals its start (0 minutes). Expected: rejected; nothing saved.")]
+    public async Task TC_14_OvertimeEndEqualToStart_IsRejected()
+    {
+        var day = TestDates.Day(15);
+        var overtimePage = await OpenOvertimeFormAsync();
+
+        // Step 2: Enter start 18:00 and end 18:00 on the same day, and a reason; no duration can be calculated.
+        await overtimePage.FillAsync(TestDates.At(15, 18), TestDates.At(15, 18), "Quick hand-over");
+        await Expect(overtimePage.CalculatedDuration).ToHaveTextAsync("Enter a valid start and end range.");
+
+        // Step 3: Attempt to submit; message says the end must be later than the start.
+        await overtimePage.SubmitAsync();
+        await Expect(overtimePage.ValidationSummary).ToContainTextAsync("The end time must be after the start time.");
+        await Expect(overtimePage.SuccessNotice).ToHaveCountAsync(0);
+
+        // Step 4: Open My Requests; no overtime request for that day exists.
+        await overtimePage.Navigation.OpenOvertimeRequestsAsync();
+        await Expect(overtimePage.RowsStartingOn(day)).ToHaveCountAsync(0);
+        Assert.That(await TestDatabase.GetTimeRequestsAsync(RequestKind.Overtime, day), Is.Empty);
+    }
+
+    [Test, Order(7)]
+    [Category("FR-13"), Category("Negative Testing"), Category("Boundary Value Analysis")]
+    [Description("TC-15: Submit overtime that started yesterday. Expected: the browser blocks it, the server refuses it; nothing saved.")]
+    public async Task TC_15_OvertimeStartingInThePast_IsRejected()
+    {
+        var yesterday = TestDates.Yesterday;
+        var overtimePage = await OpenOvertimeFormAsync();
+
+        // Step 2: Enter yesterday 18:00 to 20:00 and a reason.
+        await overtimePage.FillAsync(TestDates.YesterdayAt(18), TestDates.YesterdayAt(20), "Late encoding of past overtime");
+
+        // Step 3: Attempt to submit; the browser refuses a start before now and nothing is sent.
+        var urlBefore = Page.Url;
+        await overtimePage.TrySubmitBlockedByBrowserAsync();
+        Assert.That(await overtimePage.IsStartBeforeAllowedMinimumAsync(), Is.True,
+            "The start box must refuse a date and time before now.");
+        Assert.That(Page.Url, Is.EqualTo(urlBefore), "The form must not be sent with a past start.");
+
+        // Step 4: Bypass the browser limit and submit again; the server refuses it.
+        await overtimePage.RemoveBrowserDateLimitsAsync();
+        await overtimePage.SubmitAsync();
+        await Expect(overtimePage.ValidationSummary).ToContainTextAsync("The start time cannot be in the past.");
+        await Expect(overtimePage.SuccessNotice).ToHaveCountAsync(0);
+
+        // Step 5: Open My Requests; no overtime request for yesterday exists.
+        await overtimePage.Navigation.OpenOvertimeRequestsAsync();
+        await Expect(overtimePage.RowsStartingOn(yesterday)).ToHaveCountAsync(0);
+        Assert.That(await TestDatabase.GetTimeRequestsAsync(RequestKind.Overtime, yesterday), Is.Empty);
+    }
+
+    [Test, Order(8)]
+    [Category("FR-14"), Category("Positive Testing"), Category("Data Verification")]
+    [Description("TC-16: Delete one's own Pending overtime request. Expected: request is removed from the list and from the records.")]
+    public async Task TC_16_DeletePendingOvertimeRequest_RemovesIt()
+    {
+        var day = TestDates.Day(16);
+        var start = TestDates.At(16, 18);
+        var end = TestDates.At(16, 21);
+        var dialogs = new RequestDialogs(Page);
+
+        // Step 1-2: Open the overtime page and submit 18:00 to 21:00 (the Pending request to delete).
+        var overtimePage = await OpenOvertimeFormAsync();
+        await overtimePage.FillAsync(start, end, "Inventory count");
+        await overtimePage.SubmitAsync();
+        await Expect(overtimePage.SuccessNotice).ToContainTextAsync("submitted");
+        var row = overtimePage.Row(overtimePage.RowsFor(start, end));
+        await Expect(row.Locator).ToHaveCountAsync(1);
+        await Expect(row.Status).ToHaveTextAsync("Pending");
+        var requestId = await row.GetRequestIdAsync();
+        Assert.That(await TestDatabase.GetTimeRequestsAsync(RequestKind.Overtime, day), Has.Count.EqualTo(1));
+
+        // Step 3: Click Delete on the row; a confirmation naming the request is shown.
+        await dialogs.OpenDeleteAsync(row);
+        await Expect(dialogs.DeleteText).ToContainTextAsync(requestId);
+
+        // Step 4: Confirm; the page reloads and says the request was deleted.
+        await dialogs.ConfirmDeleteAsync();
+        await Expect(dialogs.Toast).ToContainTextAsync($"Request {requestId} deleted.");
+
+        // Step 5: The request is no longer listed and no longer stored.
+        await Expect(overtimePage.RowsFor(start, end)).ToHaveCountAsync(0);
+        Assert.That(await TestDatabase.GetTimeRequestsAsync(RequestKind.Overtime, day), Is.Empty,
+            "The deleted overtime request must be removed from the records.");
     }
 }
