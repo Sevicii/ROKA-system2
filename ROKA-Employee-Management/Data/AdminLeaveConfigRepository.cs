@@ -13,8 +13,8 @@ namespace ROKA_Employee_Management.Data
     /// Whether an Admin is ALLOWED to do something is decided in
     /// Services/AdminLeaveConfigService.cs, which calls these methods afterwards.
     ///
-    /// Needs the two columns added by Database/04_leave_config.sql
-    /// (leave_types.max_carryover_days and leave_types.allow_adjustments).
+    /// Needs leave_types.max_carryover_days and leave_types.allow_adjustments
+    /// (both created by Database/01_create_schema.sql).
     ///
     /// Every write below also appends an audit entry (leave_type.created / updated / activated / deactivated)
     /// in the SAME transaction, with a snapshot of the policy before and after (Data/AuditWriter.cs).
@@ -66,10 +66,11 @@ namespace ROKA_Employee_Management.Data
             }
             catch (MySqlException ex) when (ex.ErrorCode == MySqlErrorCode.BadFieldError)
             {
-                // The page was installed before Database/04_leave_config.sql was run.
+                // The database is older than the current schema.
                 throw new InvalidOperationException(
                     "The leave_types table has no max_carryover_days / allow_adjustments columns yet. " +
-                    "Run Database/04_leave_config.sql in MySQL Workbench, then reload this page.", ex);
+                    "Re-create the database with Database/01_create_schema.sql and 02_seed_data.sql " +
+                    "in MySQL Workbench (this deletes the existing data), then reload this page.", ex);
             }
         }
 
@@ -100,8 +101,9 @@ namespace ROKA_Employee_Management.Data
         // =====================================================================
 
         /// <summary>
-        /// Adds an Active leave type and gives every employee a balance for it (this year and next year,
-        /// like the seed script), so requests of this type can be filed straight away.
+        /// Adds an Active leave type and gives every employee a balance for it (this year and next year),
+        /// so requests of this type can be filed straight away. 02_seed_data.sql seeds no leave types:
+        /// they are all created here.
         /// Returns the new id, or null when the name was taken a moment ago (UNIQUE).
         /// </summary>
         public async Task<int?> CreateLeaveTypeAsync(LeaveTypeValues values, int actorId)

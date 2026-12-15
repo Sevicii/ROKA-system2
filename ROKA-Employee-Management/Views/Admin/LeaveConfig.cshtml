@@ -50,7 +50,7 @@
         </article>
 
         <article id="lc-stat-carryover" class="dash-stat" data-testid="lc-stat-carryover"
-                 title="There is no carryover approval workflow yet">
+                 title="Leave balances of @Model.CarryoverYear whose carryover does not yet match the unused days of @(Model.CarryoverYear - 1)">
             <span class="dash-stat-icon dash-stat-icon--blue">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M19.5 11A7.5 7.5 0 0 0 6.2 6.6L4 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
@@ -60,9 +60,9 @@
                 </svg>
             </span>
             <div>
-                <p class="dash-stat-label">Pending Carryover Approvals</p>
-                <p id="lc-stat-carryover-value" class="dash-stat-value" data-testid="lc-stat-carryover-value">@Model.PendingCarryovers @(Model.PendingCarryovers == 1 ? "Request" : "Requests")</p>
-                <p class="dash-stat-note">Year-end balance transfers</p>
+                <p class="dash-stat-label">Carryover to Apply</p>
+                <p id="lc-stat-carryover-value" class="dash-stat-value" data-testid="lc-stat-carryover-value">@Model.PendingCarryovers @(Model.PendingCarryovers == 1 ? "Balance" : "Balances")</p>
+                <p class="dash-stat-note"><a href="@Url.Action("LeaveBalances", "Admin", new { year = Model.CarryoverYear })">@(Model.CarryoverYear - 1) → @Model.CarryoverYear on Leave Balances</a></p>
             </div>
         </article>
 

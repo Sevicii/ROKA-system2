@@ -23,6 +23,12 @@ namespace ROKA_Employee_Management.Data
         public const string RoutingReassigned = "routing.reassigned";   // coverage changed and Pending requests were re-routed
 
         public const string CoverageFallbackChanged = "coverage.fallback_changed";
+        public const string DepartmentCreated = "coverage.department_created";
+        public const string DepartmentUpdated = "coverage.department_updated";
+        public const string DepartmentActivated = "coverage.department_activated";
+        public const string DepartmentDeactivated = "coverage.department_deactivated";
+        public const string ManagerAway = "coverage.manager_away";             // a Manager was marked unavailable for review
+        public const string ManagerAvailable = "coverage.manager_available";   // ... and back
 
         public const string AccountCreated = "account.created";
         public const string AccountUpdated = "account.updated";

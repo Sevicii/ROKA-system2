@@ -43,6 +43,12 @@ namespace ROKA_Employee_Management.Models
         public int? FallbackManagerId { get; set; }
         public decimal WagePerDay { get; set; }
         public bool ReviewAvailable { get; set; }
+
+        /// <summary>The direct manager can review right now (active Manager, not marked away).</summary>
+        public bool ManagerEligible { get; set; }
+
+        /// <summary>The department's fallback manager can review right now.</summary>
+        public bool FallbackEligible { get; set; }
     }
 
     /// <summary>One leave balance row from v_employee_leave_balances.</summary>

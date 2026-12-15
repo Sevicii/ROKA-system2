@@ -70,7 +70,7 @@
         </article>
 
         <article id="admin-stat-carryover" class="dash-stat dash-stat--amber" data-testid="admin-stat-carryover"
-                 title="Annual leave balances waiting for a carryover decision">
+                 title="Leave balances of @Model.CarryoverYear whose carryover does not yet match the unused days of @(Model.CarryoverYear - 1)">
             <span class="dash-stat-icon dash-stat-icon--peach">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                     <rect x="4" y="5.5" width="16" height="14.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />
@@ -78,9 +78,9 @@
                 </svg>
             </span>
             <div>
-                <p class="dash-stat-label">Carryover Approvals</p>
-                <p id="admin-stat-carryover-value" class="dash-stat-value" data-testid="admin-stat-carryover-value">@Model.PendingCarryovers Pending</p>
-                <p class="dash-stat-note">Annual balance reviews</p>
+                <p class="dash-stat-label">Carryover to Apply</p>
+                <p id="admin-stat-carryover-value" class="dash-stat-value" data-testid="admin-stat-carryover-value">@Model.PendingCarryovers @(Model.PendingCarryovers == 1 ? "Balance" : "Balances")</p>
+                <p class="dash-stat-note"><a href="@Url.Action("LeaveBalances", "Admin", new { year = Model.CarryoverYear })">@(Model.CarryoverYear - 1) → @Model.CarryoverYear on Leave Balances</a></p>
             </div>
         </article>
     </section>

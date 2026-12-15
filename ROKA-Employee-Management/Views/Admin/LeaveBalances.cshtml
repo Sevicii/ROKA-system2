@@ -4,7 +4,7 @@
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
     ViewData["Title"] = "Leave Balances";
     ViewData["Subtitle"] = Model.CanManageHrAdmins
-        ? "Super Admin · Entitlement, Carryover & Signed Adjustments (Employees, Managers & HR Admins)"
+        ? "Super Admin · Entitlement, Carryover & Signed Adjustments (Employees, Managers, HR Admins & other Super Admins)"
         : "HR Admin · Entitlement, Carryover & Signed Adjustments (Employees & Managers)";
     ViewData["ActiveNav"] = "balances";
     ViewData["SearchPlaceholder"] = "Search employees, leave types, departments...";
@@ -38,11 +38,11 @@
             <noscript><button type="submit" class="dash-button dash-button--ghost">Show</button></noscript>
         </form>
 
-        <button id="lb-create-button" type="button" class="dash-button lc-add-button" data-testid="lb-create-button"
-                disabled="@(Model.MissingBalances == 0)"
-                title="@(Model.MissingBalances == 0 ? "Every active employee already has all balances for " + Model.Year : "Create the missing balances with each leave type's default entitlement")">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-            Create Missing Balances (@Model.MissingBalances)
+        <button id="lb-carry-button" type="button" class="dash-button dash-button--ghost lc-add-button" data-testid="lb-carry-button"
+                disabled="@(!Model.CarryoverAllowed || Model.CarryoverPending == 0)"
+                title="@Model.CarryoverNote">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12M13 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Apply Carryover from @(Model.Year - 1) (@Model.CarryoverPending)
         </button>
     </div>
 
@@ -109,9 +109,19 @@
     <section id="lb-directory" class="dash-panel lc-directory lb-directory" data-testid="lb-directory" aria-labelledby="lb-directory-title"
              data-update-url="@Url.Action("UpdateLeaveBalance", "Admin")"
              data-create-url="@Url.Action("CreateMissingBalances", "Admin")"
+             data-carry-url="@Url.Action("ApplyCarryover", "Admin")"
              data-year="@Model.Year">
 
-        <h2 id="lb-directory-title" class="dash-panel-title">Leave Balances for @Model.Year</h2>
+        <div class="lb-panel-head">
+            <h2 id="lb-directory-title" class="dash-panel-title">Leave Balances for @Model.Year</h2>
+
+            <button id="lb-create-button" type="button" class="dash-button lc-add-button" data-testid="lb-create-button"
+                    disabled="@(Model.MissingBalances == 0)"
+                    title="@(Model.MissingBalances == 0 ? "Every active employee already has all balances for " + Model.Year : "Create the missing balances with each leave type's default entitlement")">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+                Create Missing Balances (@Model.MissingBalances)
+            </button>
+        </div>
 
         <div class="lc-toolbar">
             <div class="lc-search">
@@ -193,7 +203,7 @@
         <p class="admin-footnote">
             * Available = Entitlement + Carryover + Adjustment − Used (Approved). Pending requests do not reserve days.
             @(Model.CanManageHrAdmins
-                ? "Super Admin balances and your own balance are not listed here."
+                ? "Your own balance is not listed here. Another Super Admin maintains it."
                 : "HR Admin and Super Admin balances, and your own balance, are maintained by a Super Admin.")
         </p>
     </section>
@@ -260,6 +270,24 @@
         <footer class="dash-dialog-actions">
             <button type="button" class="dash-button dash-button--ghost" data-lb-close>Cancel</button>
             <button id="lb-confirm-ok" type="button" class="dash-button" data-testid="lb-confirm-ok">Create</button>
+        </footer>
+    </div>
+</dialog>
+
+<!-- ========== Apply carryover confirmation (R58) ========== -->
+<dialog id="lb-carry-dialog" class="dash-dialog" data-testid="lb-carry-dialog" aria-labelledby="lb-carry-title">
+    <div class="dash-dialog-card">
+        <header class="dash-dialog-head">
+            <h2 id="lb-carry-title" class="dash-dialog-title">Apply carryover from @(Model.Year - 1)</h2>
+        </header>
+        <p class="dash-dialog-summary">
+            @Model.CarryoverPending balance@(Model.CarryoverPending == 1 ? "" : "s") for @Model.Year will get the unused days of
+            @(Model.Year - 1) as carryover, up to each leave type's maximum carryover. Pending @(Model.Year - 1) days count as used.
+            Every change is saved in the Audit Log. You can apply it again later to recalculate.
+        </p>
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-lb-close>Cancel</button>
+            <button id="lb-carry-ok" type="button" class="dash-button" data-testid="lb-carry-ok">Apply carryover</button>
         </footer>
     </div>
 </dialog>

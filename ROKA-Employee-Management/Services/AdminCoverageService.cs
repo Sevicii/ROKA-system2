@@ -24,6 +24,19 @@ namespace ROKA_Employee_Management.Services
     /// R34 Audit          One "coverage.fallback_changed" event for the team and one "routing.reassigned" event per
     ///                    re-routed request go to audit_events (no credentials). The optional note is the reason.
     ///
+    /// R60 Departments    An Active Admin can add a department (name 1-100 characters, unique ignoring case;
+    ///                    description up to 255), rename it or change its description, deactivate it and reactivate it.
+    ///                    A new or reactivated department has no fallback, so it starts "Uncovered". A department can
+    ///                    only be deactivated when no Active person (any role) belongs to it; deactivating also removes
+    ///                    its fallback Manager. Departments are never deleted (people and history point to them).
+    ///                    Every change is a "coverage.department_*" audit event.
+    /// R61 Availability   An Active Admin can mark an Active Manager away (not reviewing) or available again. Saving
+    ///                    re-routes, in ONE transaction, every Pending Employee request that Manager reviews or could
+    ///                    review: to the eligible direct Manager, else the eligible department fallback, else the Admin
+    ///                    queue (the same order as R5 and R32; an Admin claim stays while no Manager route exists).
+    ///                    Decided requests are never touched. A "coverage.manager_away / manager_available" event plus
+    ///                    one "routing.reassigned" event per moved request are written.
+    ///
     /// The Employee-side routing (RequestService R5) still picks the fallback when a request is filed; this
     /// page only decides who is configured and what happens to requests that are already waiting.
     /// </summary>
@@ -59,8 +72,179 @@ namespace ROKA_Employee_Management.Services
                     .OrderBy(r => r.IsCovered)
                     .ThenBy(r => r.DepartmentName, StringComparer.OrdinalIgnoreCase)
                     .ToList(),
-                Managers = managers
+                Managers = managers,
+                InactiveDepartments = await _coverage.GetInactiveDepartmentsAsync(),
+                ManagerAvailability = await _coverage.GetManagerAvailabilityAsync()
             };
+        }
+
+        // =====================================================================
+        // Departments (R60)
+        // =====================================================================
+
+        public async Task<RequestResult> CreateDepartmentAsync(int adminId, DepartmentInput input)
+        {
+            var denied = await CheckAdminAsync(adminId);                                          // R28
+            if (denied != null) return denied;
+
+            var (name, description, error) = await ValidateDepartmentAsync(input, null);
+            if (error != null) return error;
+
+            var id = await _coverage.CreateDepartmentAsync(name, description, adminId);
+            if (id == 0) return NameTaken(name);
+            return RequestResult.Success($"{name} added. It has no fallback Manager yet, so it routes to the Admin queue until you assign one.");
+        }
+
+        public async Task<RequestResult> UpdateDepartmentAsync(int adminId, DepartmentInput input)
+        {
+            var denied = await CheckAdminAsync(adminId);                                          // R28
+            if (denied != null) return denied;
+            if (input.DepartmentId == null) return DepartmentGone();
+
+            var current = await _coverage.GetDepartmentAsync(input.DepartmentId.Value);
+            if (current == null) return DepartmentGone();
+
+            var (name, description, error) = await ValidateDepartmentAsync(input, current.DepartmentId);
+            if (error != null) return error;
+
+            return await _coverage.UpdateDepartmentAsync(current.DepartmentId, name, description, adminId) switch
+            {
+                AdminCoverageRepository.DepartmentWrite.NotFound => DepartmentGone(),
+                AdminCoverageRepository.DepartmentWrite.NameTaken => NameTaken(name),
+                AdminCoverageRepository.DepartmentWrite.Unchanged => RequestResult.Success($"Nothing changed for {name}."),
+                _ => RequestResult.Success(current.DepartmentName == name
+                    ? $"{name} updated."
+                    : $"{current.DepartmentName} is now called {name}.")
+            };
+        }
+
+        public async Task<RequestResult> SetDepartmentActiveAsync(int adminId, int departmentId, bool active)
+        {
+            var denied = await CheckAdminAsync(adminId);                                          // R28
+            if (denied != null) return denied;
+
+            var current = await _coverage.GetDepartmentAsync(departmentId);
+            if (current == null) return DepartmentGone();
+
+            var (outcome, staff) = await _coverage.SetDepartmentActiveAsync(departmentId, active, adminId);
+            return outcome switch
+            {
+                AdminCoverageRepository.DepartmentWrite.NotFound => DepartmentGone(),
+                AdminCoverageRepository.DepartmentWrite.HasActiveStaff => RequestResult.Conflict(
+                    $"{current.DepartmentName} still has {staff} active {(staff == 1 ? "person" : "people")} and cannot be deactivated. " +
+                    "Move them to another department or deactivate their accounts first."),
+                AdminCoverageRepository.DepartmentWrite.Unchanged => RequestResult.Success(
+                    $"{current.DepartmentName} is already {(active ? "active" : "inactive")}."),
+                _ => RequestResult.Success(active
+                    ? $"{current.DepartmentName} is active again. It has no fallback Manager yet."
+                    : $"{current.DepartmentName} is inactive. It can no longer be chosen for accounts" +
+                      (current.FallbackName != null ? $", and {current.FallbackName} no longer covers it." : "."))
+            };
+        }
+
+        /// <summary>R60: name and description of the popup (exceptId = the department being edited).</summary>
+        private async Task<(string Name, string? Description, RequestResult? Error)> ValidateDepartmentAsync(DepartmentInput input, int? exceptId)
+        {
+            var name = string.Join(' ', (input.Name ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            if (name.Length == 0)
+                return (name, null, RequestResult.Invalid("Enter the department name."));
+            if (name.Length > CoverageRules.MaxDepartmentName)
+                return (name, null, RequestResult.Invalid($"The department name can be at most {CoverageRules.MaxDepartmentName} characters."));
+
+            var description = (input.Description ?? string.Empty).Trim();
+            if (description.Length > CoverageRules.MaxDepartmentDescription)
+                return (name, null, RequestResult.Invalid($"The description can be at most {CoverageRules.MaxDepartmentDescription} characters."));
+
+            if (await _coverage.DepartmentNameTakenAsync(name, exceptId))
+                return (name, null, NameTaken(name));
+
+            return (name, description.Length == 0 ? null : description, null);
+        }
+
+        private static RequestResult NameTaken(string name) =>
+            RequestResult.Conflict($"A department called {name} already exists.");
+
+        // =====================================================================
+        // Manager availability (R61)
+        // =====================================================================
+
+        public async Task<(RequestResult Result, CoveragePreview? Preview)> PreviewAvailabilityAsync(int adminId, int employeeId, bool available)
+        {
+            var denied = await CheckAdminAsync(adminId);                                          // R28
+            if (denied != null) return (denied, null);
+
+            var outcome = await _coverage.SetAvailabilityAsync(employeeId, available, adminId, null, dryRun: true);
+            var problem = AvailabilityProblem(outcome, available);
+            if (problem != null) return (problem, null);
+
+            var impact = CoverageImpact.From(outcome.Plan);
+            var title = available
+                ? $"Mark {outcome.Name} as available for review"
+                : $"Mark {outcome.Name} as away";
+            return (RequestResult.Success("OK"), new CoveragePreview(title, DescribeAvailabilityImpact(impact, outcome.Name, available), impact, false));
+        }
+
+        public async Task<RequestResult> SetAvailabilityAsync(int adminId, int employeeId, bool available, string? reason)
+        {
+            var denied = await CheckAdminAsync(adminId);                                          // R28
+            if (denied != null) return denied;
+
+            reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+            if (reason != null && reason.Length > CoverageRules.MaxReasonLength)
+                return RequestResult.Invalid($"The note can be at most {CoverageRules.MaxReasonLength} characters.");
+
+            var outcome = await _coverage.SetAvailabilityAsync(employeeId, available, adminId, reason, dryRun: false);
+            var problem = AvailabilityProblem(outcome, available);
+            if (problem != null) return problem;
+
+            var moved = outcome.Plan.Count;
+            var head = available
+                ? $"{outcome.Name} is available for review again."
+                : $"{outcome.Name} is marked away and will not get new requests.";
+            return RequestResult.Success(moved == 0
+                ? head + " No pending requests needed to move."
+                : $"{head} {Requests(moved)} {(moved == 1 ? "was" : "were")} re-routed.");
+        }
+
+        private static RequestResult? AvailabilityProblem(AdminCoverageRepository.AvailabilityOutcome outcome, bool available) => outcome.Status switch
+        {
+            AdminCoverageRepository.AvailabilityWrite.NotFound => new RequestResult(false, 404, "That Manager no longer exists."),
+            AdminCoverageRepository.AvailabilityWrite.NotManager => RequestResult.Conflict(
+                $"{outcome.Name} is no longer an active Manager, so their availability cannot be changed."),
+            AdminCoverageRepository.AvailabilityWrite.Unchanged => RequestResult.Conflict(available
+                ? $"{outcome.Name} is already available for review."
+                : $"{outcome.Name} is already marked away."),
+            _ => null
+        };
+
+        private static List<string> DescribeAvailabilityImpact(CoverageImpact impact, string name, bool available)
+        {
+            var lines = new List<string>
+            {
+                available
+                    ? $"New requests of {name}'s team will go to {name} again."
+                    : $"New requests that would go to {name} go to the department's fallback Manager, or to the Admin queue."
+            };
+
+            if (impact.Total == 0)
+            {
+                lines.Add("No pending requests need to move.");
+            }
+            else
+            {
+                if (impact.ToDirectManager > 0)
+                    lines.Add($"{Requests(impact.ToDirectManager)} will go to the employee's own Manager.");
+                if (impact.ToFallback > 0)
+                    lines.Add($"{Requests(impact.ToFallback)} will go to the department's fallback Manager.");
+                if (impact.ToAdminQueue > 0)
+                    lines.Add($"{Requests(impact.ToAdminQueue)} will wait in the Admin queue.");
+                if (impact.AdminClaimsReleased > 0)
+                    lines.Add($"{(impact.AdminClaimsReleased == 1 ? "1 of them is" : impact.AdminClaimsReleased + " of them are")} " +
+                              "claimed by an Admin. The claim ends because a Manager can review it again.");
+            }
+
+            lines.Add("Decided requests are not changed.");
+            return lines;
         }
 
         // =====================================================================

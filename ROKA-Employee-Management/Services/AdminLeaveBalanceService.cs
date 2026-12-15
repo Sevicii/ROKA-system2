@@ -12,8 +12,8 @@ namespace ROKA_Employee_Management.Services
     /// R45 Active Admin   Only an HR Admin or Super Admin whose employee record AND login are Active.
     /// R46 Year           This year or one of the next two (past years are closed history).
     /// R47 Whose balance  HR Admins maintain Employee and Manager balances; a Super Admin also maintains
-    ///                    HR Admin balances. Super Admin balances are not maintained here, the employee must
-    ///                    be Active, and nobody edits their own balance.
+    ///                    HR Admin balances and the other Super Admins' balances (the same "another Super Admin"
+    ///                    rule as R11 for requests). The employee must be Active, and nobody edits their own balance.
     /// R48 Valid numbers  Entitlement 0-365 whole days; carryover 0 up to the leave type's maximum carryover;
     ///                    adjustment a signed whole number from -365 to +365.
     /// R49 Adjustments    Only leave types with "allow adjustments" take a new adjustment. For other types the
@@ -22,6 +22,14 @@ namespace ROKA_Employee_Management.Services
     /// R50 Reason         Every change needs a reason (1-500 characters); it is kept in the Audit Log.
     /// R51 Never negative The new total cannot be lower than the days already Approved from this balance.
     ///                    Checked again inside the transaction, under the balance-row lock.
+    /// R58 Carryover      "Apply Carryover" moves the unused days of year Y-1 into the carryover of year Y, for every
+    ///                    balance in the R47 scope (never your own), up to the leave type's maximum carryover:
+    ///                      carryover(Y) = min(max carryover, max(0, total(Y-1) - approved(Y-1) - pending(Y-1)))
+    ///                    Pending days count as used, so a later approval can never leave year Y-1 short. Allowed
+    ///                    for this year at any time and for next year from December (year end). Applying again
+    ///                    recalculates (after more approvals or rejections). A balance whose new total would drop
+    ///                    below its approved days (R51) is skipped. One transaction; every changed balance is a
+    ///                    "balance.updated" audit entry with the reason "Carryover of unused Y-1 days applied".
     /// </summary>
     public class AdminLeaveBalanceService
     {
@@ -53,6 +61,9 @@ namespace ROKA_Employee_Management.Services
             var missing = await _balances.CountMissingAsync(shown, includeHrAdmins);
             var dashboard = await _admin.GetStatsAsync(adminId);              // only for the notification bell
 
+            var carryoverAllowed = CarryoverYears().Contains(shown);          // R58
+            var carryoverPending = carryoverAllowed ? await _balances.CountCarryoverAsync(shown, includeHrAdmins, adminId) : 0;
+
             return new LeaveBalancesViewModel
             {
                 Year = shown,
@@ -61,8 +72,50 @@ namespace ROKA_Employee_Management.Services
                 Departments = rows.Select(r => r.DepartmentName).Distinct().OrderBy(d => d).ToList(),
                 MissingBalances = missing,
                 CanManageHrAdmins = includeHrAdmins,
+                CarryoverAllowed = carryoverAllowed,
+                CarryoverPending = carryoverPending,
+                CarryoverNote = !carryoverAllowed
+                    ? CarryoverYearMessage(shown)
+                    : carryoverPending == 0
+                        ? $"Every {shown} carryover already matches the unused days of {shown - 1}."
+                        : $"Carry the unused days of {shown - 1} into {shown}, up to each leave type's maximum carryover.",
                 PendingAdminReview = (int)dashboard.PendingAdminReview
             };
+        }
+
+        /// <summary>
+        /// R58, for the "Carryover to Apply" cards on the dashboard and on Leave Configuration: the year whose
+        /// carryover is due (next year in December, otherwise this year) and how many balances would change.
+        /// </summary>
+        public async Task<(int Year, int Pending)> GetCarryoverSummaryAsync(int adminId)
+        {
+            var admin = await _requests.GetRequesterAsync(adminId);
+            var includeHrAdmins = admin != null && Roles.IsSuperAdmin(admin.AccessRole);
+            var year = CarryoverYears().Max();
+            return (year, await _balances.CountCarryoverAsync(year, includeHrAdmins, adminId));
+        }
+
+        // =====================================================================
+        // Apply the carryover of a year (R58)
+        // =====================================================================
+
+        public async Task<RequestResult> ApplyCarryoverAsync(int adminId, int year)
+        {
+            var (denied, actorRole) = await CheckAdminAsync(adminId);              // R45
+            if (denied != null) return denied;
+
+            if (!CarryoverYears().Contains(year))                                   // R58
+                return RequestResult.Invalid(CarryoverYearMessage(year));
+
+            var (applied, skipped) = await _balances.ApplyCarryoverAsync(year, Roles.IsSuperAdmin(actorRole), adminId);
+
+            var message = applied == 0
+                ? $"Every {year} carryover already matches the unused days of {year - 1}. Nothing changed."
+                : $"Carryover applied: {applied} balance{(applied == 1 ? "" : "s")} for {year} now carry the unused days of {year - 1}.";
+            if (skipped > 0)
+                message += $" {skipped} balance{(skipped == 1 ? " was" : "s were")} skipped because the new total " +
+                           "would be lower than the days already approved.";
+            return RequestResult.Success(message);
         }
 
         // =====================================================================
@@ -152,8 +205,8 @@ namespace ROKA_Employee_Management.Services
             if (target == null) return BalanceNotFound();
             if (!CanMaintain(actorRole, target.AccessRole))
             {
-                return RequestResult.Forbidden(target.AccessRole == Roles.HrAdmin
-                    ? "Only a Super Admin can change an HR Admin's leave balance."
+                return RequestResult.Forbidden(target.AccessRole is Roles.HrAdmin or Roles.SuperAdmin
+                    ? $"Only a Super Admin can change {(target.AccessRole == Roles.HrAdmin ? "an HR Admin's" : "a Super Admin's")} leave balance."
                     : "This account's leave balance is not maintained here.");
             }
             if (target.EmploymentStatus != "Active")
@@ -165,7 +218,7 @@ namespace ROKA_Employee_Management.Services
         public static bool CanMaintain(string actorRole, string targetRole) => targetRole switch
         {
             Roles.Employee or Roles.Manager => Roles.IsAdmin(actorRole),
-            Roles.HrAdmin => Roles.IsSuperAdmin(actorRole),
+            Roles.HrAdmin or Roles.SuperAdmin => Roles.IsSuperAdmin(actorRole),     // own balance is refused before this
             _ => false
         };
 
@@ -227,6 +280,23 @@ namespace ROKA_Employee_Management.Services
         {
             var year = DateTime.Today.Year;
             return Enumerable.Range(year, LeaveBalanceRules.YearsAhead + 1).ToList();
+        }
+
+        /// <summary>R58: the years a carryover can be applied to: this year, plus next year from December.</summary>
+        private static List<int> CarryoverYears()
+        {
+            var today = DateTime.Today;
+            return today.Month == 12
+                ? new List<int> { today.Year, today.Year + 1 }
+                : new List<int> { today.Year };
+        }
+
+        private static string CarryoverYearMessage(int year)
+        {
+            var today = DateTime.Today;
+            return year == today.Year + 1
+                ? $"The carryover into {year} can be applied from December {today.Year}, when {today.Year} is ending."
+                : $"The carryover can only be applied to {today.Year}{(today.Month == 12 ? $" or {today.Year + 1}" : string.Empty)}.";
         }
 
         private static string YearMessage()

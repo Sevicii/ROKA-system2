@@ -344,11 +344,18 @@ namespace ROKA_Employee_Management.Services
             return startAt < WholeMinutes(now) ? "The start time cannot be in the past." : null;
         }
 
-        /// <summary>R5: who will review a new request (null = an Admin, later).</summary>
+        /// <summary>
+        /// R5: who will review a new request (null = an Admin, later). The employee's own manager when
+        /// they can review right now, else the department's fallback when that one can, else the Admin queue.
+        /// "Can review" = an active Manager who is not marked away (Data/CoverageSql.cs), the same order the
+        /// re-routing on the Team Coverage page uses.
+        /// </summary>
         private static int? ChooseReviewer(RequesterInfo requester)
         {
             if (requester.AccessRole != "Employee") return null;
-            return requester.ManagerId ?? requester.FallbackManagerId;
+            if (requester.ManagerId != null && requester.ManagerEligible) return requester.ManagerId;
+            if (requester.FallbackManagerId != null && requester.FallbackEligible) return requester.FallbackManagerId;
+            return null;
         }
 
         /// <summary>R6: finds the request and checks it is yours and still Pending.</summary>

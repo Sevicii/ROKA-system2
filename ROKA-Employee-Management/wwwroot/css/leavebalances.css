@@ -39,7 +39,17 @@
     max-width: 100%;
 }
 
-.lb-actions .lc-add-button:disabled {
+/* Panel header: "Leave Balances for Y" on the left, "Create Missing Balances (N)" on the right. */
+.lb-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.lb-actions .lc-add-button:disabled,
+.lb-panel-head .lc-add-button:disabled {
     opacity: 0.55;
     cursor: not-allowed;
 }

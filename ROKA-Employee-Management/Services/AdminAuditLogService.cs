@@ -38,7 +38,7 @@ namespace ROKA_Employee_Management.Services
         private static readonly Regex CredentialKey = new("password|passwd|hash|secret|token|credential", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         /// <summary>Fields stored as 1 / 0 that read better as Yes / No.</summary>
-        private static readonly HashSet<string> YesNoKeys = new() { "isPaid", "allowAdjustments", "isActive" };
+        private static readonly HashSet<string> YesNoKeys = new() { "isPaid", "allowAdjustments", "isActive", "reviewAvailable" };
 
         private static readonly Dictionary<string, string> FieldLabels = new()
         {
@@ -60,7 +60,8 @@ namespace ROKA_Employee_Management.Services
             ["entitlement"] = "Entitlement (days)",
             ["carryover"] = "Carryover (days)",
             ["adjustment"] = "Adjustment (days)",
-            ["balancesCreated"] = "Balances created"
+            ["balancesCreated"] = "Balances created",
+            ["reviewAvailable"] = "Available for review"
         };
 
         /// <summary>
@@ -77,6 +78,8 @@ namespace ROKA_Employee_Management.Services
             [AuditEvents.RoutingReassigned] = new[] { "assignedReviewerId" },
             [AuditEvents.CoverageFallbackChanged] = new[] { "fallbackManager" },
             [AuditEvents.BalanceUpdated] = new[] { "entitlement", "carryover", "adjustment" },
+            [AuditEvents.ManagerAway] = new[] { "reviewAvailable" },
+            [AuditEvents.ManagerAvailable] = new[] { "reviewAvailable" },
             // A password event only stores the person's name (for the summary); there is no field change to show.
             [AuditEvents.AccountPasswordReset] = Array.Empty<string>(),
             [AuditEvents.AccountPasswordChanged] = Array.Empty<string>()
@@ -346,7 +349,12 @@ namespace ROKA_Employee_Management.Services
                 // With a "before" snapshot, unchanged fields are not changes.
                 if (oldValues.Count > 0 && before == after) continue;
 
-                changes.Add(new AuditChange(Label(key), Show(key, before, lookups), Show(key, after, lookups)));
+                // "None → None" or "Admin queue → Admin queue" says nothing, so it is not shown.
+                var shownBefore = Show(key, before, lookups);
+                var shownAfter = Show(key, after, lookups);
+                if (shownBefore == shownAfter) continue;
+
+                changes.Add(new AuditChange(Label(key), shownBefore, shownAfter));
             }
 
             return changes;
@@ -478,6 +486,24 @@ namespace ROKA_Employee_Management.Services
 
                 case AuditEvents.LeaveTypeDeactivated:
                     return $"Deactivated leave type {name}";
+
+                case AuditEvents.DepartmentCreated:
+                    return $"Created department {name}";
+
+                case AuditEvents.DepartmentUpdated:
+                    return $"Updated department {name}{ChangedFields(changes)}";
+
+                case AuditEvents.DepartmentActivated:
+                    return $"Reactivated department {name}";
+
+                case AuditEvents.DepartmentDeactivated:
+                    return $"Deactivated department {name}";
+
+                case AuditEvents.ManagerAway:
+                    return $"Marked {name} as away (not reviewing)";
+
+                case AuditEvents.ManagerAvailable:
+                    return $"Marked {name} as available for review";
 
                 default:
                     return $"{e.EventType} on {e.EntityType} #{e.EntityId}";

@@ -27,6 +27,15 @@ public class LeaveBalancesViewModel
     /// <summary>True for a Super Admin viewer: HR Admin balances are listed too.</summary>
     public bool CanManageHrAdmins { get; set; }
 
+    /// <summary>R58: carryover into <see cref="Year"/> can be applied now (this year always, next year from December).</summary>
+    public bool CarryoverAllowed { get; set; }
+
+    /// <summary>R58: balances of <see cref="Year"/> whose carryover would change if it were applied now.</summary>
+    public int CarryoverPending { get; set; }
+
+    /// <summary>Why the Apply Carryover button is disabled, or what it will do (tooltip).</summary>
+    public string CarryoverNote { get; set; } = string.Empty;
+
     /// <summary>Only used for the notification bell in the layout.</summary>
     public int PendingAdminReview { get; set; }
     public bool HasNotifications => PendingAdminReview > 0;

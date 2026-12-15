@@ -10,7 +10,10 @@ public class ReviewQueueViewModel
     /// <summary>"Pending Admin Queue" card = PendingManager + PendingUncovered.</summary>
     public int PendingTotal => PendingManager + PendingUncovered;
 
-    /// <summary>"Manager Personal Requests" card: Pending requests filed by Managers.</summary>
+    /// <summary>
+    /// "Personal Requests" card: Pending requests filed by Managers, HR Admins and Super Admins
+    /// (the HR Admin / Super Admin ones only for a Super Admin, rule R11).
+    /// </summary>
     public int PendingManager { get; set; }
 
     /// <summary>
@@ -40,7 +43,7 @@ public class ReviewQueueItem
     public int? AttachmentLeaveId { get; set; }                 // leave_request_id when a file is attached (R10)
     public string RequestType { get; set; } = string.Empty;     // see RequestTypes
     public string RequesterName { get; set; } = string.Empty;
-    public string RequesterRole { get; set; } = string.Empty;   // Employee or Manager
+    public string RequesterRole { get; set; } = string.Empty;   // Employee / Manager / Admin / Super Admin
     public string DepartmentName { get; set; } = string.Empty;
 
     /// <summary>Short form for the table: "Dec 18–20 · 3 days" or "Nov 29 · 18:00–20:30 (2.5 hrs)".</summary>
@@ -66,13 +69,19 @@ public class ReviewQueueItem
     // ---------------- Derived values the view uses ----------------
 
     public bool IsPending => Status == nameof(RequestStatus.Pending);
-    public bool IsManagerRequest => RequesterRole == "Manager";
+    /// <summary>
+    /// A Manager's, HR Admin's or Super Admin's own request. These always go to an administrator (R5, R11),
+    /// so they are counted on the "Personal Requests" card, never as an uncovered team.
+    /// </summary>
+    public bool IsPersonalRequest => RequesterRole != Services.Roles.Employee;
 
-    /// <summary>manager = a Manager's own request, uncovered = an Employee nobody else can review.</summary>
-    public string ScopeKey => IsManagerRequest ? "manager" : "uncovered";
+    /// <summary>manager = a personal request (Manager or above), uncovered = an Employee nobody else can review.</summary>
+    public string ScopeKey => IsPersonalRequest ? "manager" : "uncovered";
 
-    /// <summary>"Manager · Personal Request" or "Employee · Uncovered Dept".</summary>
-    public string RouteLabel => IsManagerRequest ? "Manager · Personal Request" : "Employee · Uncovered Dept";
+    /// <summary>"Manager · Personal Request", "HR Admin · Personal Request" or "Employee · Uncovered Dept".</summary>
+    public string RouteLabel => IsPersonalRequest
+        ? $"{Services.Roles.Label(RequesterRole)} · Personal Request"
+        : "Employee · Uncovered Dept";
 
     public bool IsUnclaimed => IsPending && AssignedReviewerId == null;
     public bool ClaimedByOther => IsPending && AssignedReviewerId != null && !ClaimedByMe;

@@ -12,9 +12,8 @@
 
     var now = DateTime.Now;
     var monthly = Model.Records.Where(r => r.StartAt.Year == now.Year && r.StartAt.Month == now.Month).ToList();
-    var reviewNote = isAdmin
-        ? "Your own requests are reviewed by a Super Admin, never by you."
-        : User.IsInRole(Roles.Manager)
+    // HR Admins and Super Admins get no note here.
+    var reviewNote = !isAdmin && User.IsInRole(Roles.Manager)
             ? "Your own requests are reviewed by an HR Admin or Super Admin, not by another Manager."
             : null;
 }

@@ -14,8 +14,11 @@ namespace ROKA_Employee_Management.Controllers;
 // the team coverage rules (R28-R34) in Services/AdminCoverageService.cs,
 // the My Requests rules (R35-R39) in Services/AdminMyRequestsService.cs,
 // the Audit Log rules (R40-R44) in Services/AdminAuditLogService.cs,
-// the leave balance rules (R45-R51) in Services/AdminLeaveBalanceService.cs,
-// the report rules (R52-R55) in Services/ReportsService.cs.
+// the leave balance and carryover rules (R45-R51, R58) in Services/AdminLeaveBalanceService.cs,
+// the report rules (R52-R55) in Services/ReportsService.cs,
+// the department and Manager availability rules (R60, R61) in Services/AdminCoverageService.cs.
+// Every request is also checked against the database by Services/AccountSessionValidator.cs (R59):
+// a deactivated or changed account is signed out before it reaches any action here.
 // The Admin Review Queue page (R27) reads through AdminService and uses the same Claim and Decide actions.
 [Authorize(Roles = Roles.AdminRoles)]
 public class AdminController : Controller
@@ -185,8 +188,17 @@ public class AdminController : Controller
         return StatusCode(result.StatusCode, new { message = result.Message });
     }
 
+    // POST /Admin/ApplyCarryover ("Apply Carryover" button, rule R58)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApplyCarryover(int year)
+    {
+        var result = await _balances.ApplyCarryoverAsync(CurrentEmployeeId, year);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
     // ------------------------------------------------------------------
-    // Team Coverage (the buttons are wired up by wwwroot/js/coverage.js)
+    // Team Coverage (the buttons are wired up by wwwroot/js/coverage.js;
+    // departments and Manager availability by wwwroot/js/departments.js)
     // ------------------------------------------------------------------
 
     // GET: /Admin/Coverage
@@ -222,6 +234,47 @@ public class AdminController : Controller
     public async Task<IActionResult> SaveCoverage([FromForm] CoverageInput input)
     {
         var result = await _coverage.SaveAsync(CurrentEmployeeId, input);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // POST /Admin/CreateDepartment ("New Department" popup, rule R60)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateDepartment([FromForm] DepartmentInput input)
+    {
+        var result = await _coverage.CreateDepartmentAsync(CurrentEmployeeId, input);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // POST /Admin/UpdateDepartment ("Edit department" popup, rule R60)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateDepartment([FromForm] DepartmentInput input)
+    {
+        var result = await _coverage.UpdateDepartmentAsync(CurrentEmployeeId, input);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // POST /Admin/SetDepartmentStatus (Deactivate / Reactivate, rule R60)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetDepartmentStatus(int departmentId, bool active)
+    {
+        var result = await _coverage.SetDepartmentActiveAsync(CurrentEmployeeId, departmentId, active);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // POST /Admin/PreviewAvailability (the confirm step of "Mark away / available": nothing is saved, rule R61)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> PreviewAvailability(int employeeId, bool available)
+    {
+        var (result, preview) = await _coverage.PreviewAvailabilityAsync(CurrentEmployeeId, employeeId, available);
+        if (preview == null) return StatusCode(result.StatusCode, new { message = result.Message });
+        return Ok(new { message = preview.Title, lines = preview.Lines, total = preview.Impact.Total });
+    }
+
+    // POST /Admin/SetAvailability ("Confirm" in the availability popup, rule R61)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetAvailability(int employeeId, bool available, string? reason)
+    {
+        var result = await _coverage.SetAvailabilityAsync(CurrentEmployeeId, employeeId, available, reason);
         return StatusCode(result.StatusCode, new { message = result.Message });
     }
 

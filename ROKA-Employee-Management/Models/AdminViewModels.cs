@@ -19,11 +19,13 @@ public class AdminDashboardViewModel
     public int UncoveredTeams => Math.Max(0, TotalTeams - CoveredTeams);
 
     /// <summary>
-    /// "Carryover Approvals" card. TODO: the database has no carryover approval
-    /// workflow yet (only employee_leave_balances.carryover_days), so this stays 0
-    /// until that feature is built.
+    /// "Carryover to Apply" card: leave balances whose carryover differs from what the previous year's
+    /// unused days allow (rule R58, Services/AdminLeaveBalanceService.cs). Applied on the Leave Balances page.
     /// </summary>
     public int PendingCarryovers { get; set; }
+
+    /// <summary>The balance year the "Carryover to Apply" card links to.</summary>
+    public int CarryoverYear { get; set; }
 
     // ---------------- Panels ----------------
 
@@ -76,10 +78,11 @@ public class AdminQueueItem
     /// <summary>True when the logged-in Admin has claimed this request.</summary>
     public bool ClaimedByMe { get; set; }
 
-    // Only Manager requests and requests of employees without any reviewer reach the Admin queue.
-    public bool IsManagerRequest => RequesterRole == "Manager";
-    public string ScopeKey => IsManagerRequest ? "manager" : "uncovered";
-    public string ScopeLabel => IsManagerRequest ? "Manager" : "Employee (Uncovered)";
+    // Personal requests (Manager, HR Admin, Super Admin) and requests of employees without any reviewer
+    // reach the Admin queue.
+    public bool IsPersonalRequest => RequesterRole != Services.Roles.Employee;
+    public string ScopeKey => IsPersonalRequest ? "manager" : "uncovered";
+    public string ScopeLabel => IsPersonalRequest ? Services.Roles.Label(RequesterRole) : "Employee (Uncovered)";
 
     public bool IsUnclaimed => AssignedReviewerId == null;
     public bool ClaimedByOther => AssignedReviewerId != null && !ClaimedByMe;

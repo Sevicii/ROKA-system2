@@ -19,7 +19,9 @@ Traits (Test Explorer > Group by Traits): feature (F-01…), feature name, requi
   test settings, and `TestDatabase` (creates the Section 4.4 test data and reads stored records for verification).
 
 ## Run in Visual Studio
-1. MySQL running with the `roka_ems` database (Database/01_create_schema.sql, 02_seed_login_accounts.sql).
+1. MySQL running with the `roka_ems` database (Database/01_create_schema.sql, then 02_seed_data.sql).
+   The tests do not need any seeded person: they add their own "ELOMS QA" department, manager E-000 and employee E-001,
+   so re-run 01 + 02 afterwards if you want the clean demo database back.
    The tests create employee **E-001** (`e001.employee@roka.local` / `Password123!`, wage 800, Vacation Leave 10 days for last year, this year and the next two)
    and clear its earlier requests automatically at the start of every run.
 2. Build the solution once, then install the Playwright browser one time (PowerShell, from the solution folder):

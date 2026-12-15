@@ -4,6 +4,8 @@
 public static class CoverageRules
 {
     public const int MaxReasonLength = 500;
+    public const int MaxDepartmentName = 100;        // departments.department_name VARCHAR(100)
+    public const int MaxDepartmentDescription = 255; // departments.description VARCHAR(255)
 }
 
 /// <summary>How a fallback manager is written on the Team Coverage page and on the dashboard.</summary>
@@ -63,6 +65,43 @@ public class CoverageViewModel
 
     /// <summary>The Managers the popup lets you choose from (eligible ones only).</summary>
     public List<CoverageManagerOption> Managers { get; set; } = new();
+
+    /// <summary>Inactive departments, A-Z, so they can be reactivated (R60).</summary>
+    public List<CoverageRow> InactiveDepartments { get; set; } = new();
+
+    /// <summary>Every active Manager with their availability and review load (R61).</summary>
+    public List<ManagerAvailabilityRow> ManagerAvailability { get; set; } = new();
+
+    public int AwayManagers => ManagerAvailability.Count(m => !m.ReviewAvailable);
+}
+
+/// <summary>One row of the "Manager Availability" panel.</summary>
+public class ManagerAvailabilityRow
+{
+    public int EmployeeId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string DepartmentName { get; set; } = string.Empty;
+    public bool ReviewAvailable { get; set; }
+
+    /// <summary>Active people whose manager_id is this Manager.</summary>
+    public int DirectReports { get; set; }
+
+    /// <summary>Active departments where this Manager is the fallback.</summary>
+    public int CoversTeams { get; set; }
+
+    /// <summary>Pending requests assigned to this Manager right now.</summary>
+    public int PendingReviews { get; set; }
+
+    public string StatusLabel => ReviewAvailable ? "Available" : "Away";
+    public string ActionLabel => ReviewAvailable ? "Mark away" : "Mark available";
+}
+
+/// <summary>The New / Edit department popup exactly as the browser posts it. AdminCoverageService checks every field.</summary>
+public class DepartmentInput
+{
+    public int? DepartmentId { get; set; }
+    public string? Name { get; set; }
+    public string? Description { get; set; }
 }
 
 /// <summary>One active department (Dapper maps the columns by alias) plus what the page prints from it.</summary>
@@ -70,6 +109,7 @@ public class CoverageRow
 {
     public int DepartmentId { get; set; }
     public string DepartmentName { get; set; } = string.Empty;
+    public string? Description { get; set; }
     public bool IsActive { get; set; }
 
     /// <summary>departments.fallback_manager_id and that person's name (null = nobody configured).</summary>

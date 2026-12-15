@@ -155,13 +155,8 @@ Steps 1–4 are the same, and step 5 passes because the password is correct.
 if (user.EmploymentStatus != "Active" || user.AccountStatus != "Active")
     return LoginFailed(model, "Your account is inactive. Contact your HR administrator.");
 ```
-- For Juan, `EmploymentStatus` is `"Active"` but `AccountStatus` is `"Inactive"`, so this check fails.
-- The value comes from the seed script, 📄 [Database/02_seed_login_accounts.sql:43-45](../Database/02_seed_login_accounts.sql#L43-L45):
-  ```sql
-  INSERT INTO user_accounts (employee_id, login_email, password_hash, account_status)
-  VALUES (@inactive_employee_id, 'juan.reyes@roka.local',
-          '$2a$11$sSYJGZdQTHV24JMk0lck8.zHDEM4Oi1p/EbrLLFP2.Xp/sSX5OIoC', 'Inactive');
-  ```
+- For a deactivated account both values are `"Inactive"`, so this check fails.
+- The seed script creates no inactive account. To get one, deactivate an account on **Accounts & Profiles**: `AdminAccountRepository.SetActiveAsync` sets `user_accounts.account_status` **and** `employees.employment_status` to `'Inactive'` in one transaction.
 
 ### Step 7: Same as Part B, steps 6–7
 `LoginFailed` (line 104) clears the password and the red box (Login.cshtml:39-40) shows **"Your account is inactive. Contact your HR administrator."** No cookie is created.
@@ -321,13 +316,15 @@ Then `UserRepository.ChangeOwnPasswordAsync` saves the new hash, sets `must_chan
 
 ## Demo accounts for testing
 
-Created by [Database/02_seed_login_accounts.sql](../Database/02_seed_login_accounts.sql). Development only.
+Created by [Database/02_seed_data.sql](../Database/02_seed_data.sql). Development only.
+Employees (and an inactive account) are created during the demo, see [Demo-and-Study-Guide.md](Demo-and-Study-Guide.md).
 
 | Email | Password | Result |
 |---|---|---|
-| `maria.santos@roka.local` | `Password123!` | Logged in → `/Dashboard` |
+| `super.admin@roka.local` | `Password123!` | Logged in → `/Admin` |
+| `super.admin2@roka.local` | `Password123!` | Logged in → `/Admin` |
 | `mark.delacruz@roka.local` | `Password123!` | Logged in → `/Manager` |
-| `maria.santos@roka.local` | `wrongpass` | "Invalid email or password." |
+| `super.admin@roka.local` | `wrongpass` | "Invalid email or password." |
 | `nobody@roka.local` | anything | "Invalid email or password." |
-| `juan.reyes@roka.local` | `Password123!` | "Your account is inactive. Contact your HR administrator." |
-| `juan.reyes@roka.local` | `wrongpass` | "Invalid email or password." (the password is checked first) |
+| an account deactivated on the Accounts page | its password | "Your account is inactive. Contact your HR administrator." |
+| an account deactivated on the Accounts page | a wrong password | "Invalid email or password." (the password is checked first) |

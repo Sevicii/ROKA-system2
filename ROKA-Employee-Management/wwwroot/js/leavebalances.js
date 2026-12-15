@@ -317,4 +317,37 @@
     confirmDialog?.querySelectorAll('[data-lb-close]').forEach(button =>
         button.addEventListener('click', () => { if (!creating) confirmDialog.close(); }));
     confirmDialog?.addEventListener('cancel', event => { if (creating) event.preventDefault(); });
+
+    // ---------------------------------------------------------
+    // Apply carryover (R58): the server works out every number again
+    // ---------------------------------------------------------
+    const carryDialog = byId('lb-carry-dialog');
+    const carryButton = byId('lb-carry-ok');
+    let carrying = false;
+
+    byId('lb-carry-button')?.addEventListener('click', () => {
+        carryButton.disabled = false;
+        carryDialog.showModal();
+    });
+
+    carryButton?.addEventListener('click', async () => {
+        if (carrying) return;
+        carrying = true;
+        carryButton.disabled = true;
+
+        const result = await post(directory.dataset.carryUrl, { year: directory.dataset.year });
+        carrying = false;
+        carryDialog.close();
+
+        if (!result.ok) {
+            toast(result.message, true);
+            if (result.status === 401) setTimeout(() => location.reload(), 2500);
+            return;
+        }
+        reloadWithNotice(result.message);
+    });
+
+    carryDialog?.querySelectorAll('[data-lb-close]').forEach(button =>
+        button.addEventListener('click', () => { if (!carrying) carryDialog.close(); }));
+    carryDialog?.addEventListener('cancel', event => { if (carrying) event.preventDefault(); });
 })();

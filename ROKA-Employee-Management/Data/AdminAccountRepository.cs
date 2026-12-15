@@ -222,7 +222,7 @@ namespace ROKA_Employee_Management.Data
 
         /// <summary>
         /// Creates the employee record, the login account and this year's and next year's leave
-        /// balances in ONE transaction (the same data 02_seed_login_accounts.sql creates).
+        /// balances (every active leave type) in ONE transaction.
         /// Returns null when the email or employee number is already taken.
         /// </summary>
         public async Task<NewAccountResult?> CreateAccountAsync(AccountValues values, string passwordHash, int createdByAdminId)

@@ -2,16 +2,12 @@
 -- ROKA Employee Leave & Overtime Management - database schema (MySQL 8)
 --
 -- DEVELOPMENT ONLY: this script DELETES the roka_ems database and builds it
--- again from scratch. Run 02_seed_login_accounts.sql afterwards.
+-- again from scratch. Run 02_seed_data.sql afterwards.
 --
 -- Script order (the number is the run order):
---   01 this script                      always (fresh database)
---   02 seed login accounts              always (demo data)
---   03, 04, 07, 09 upgrades             ONLY for a database created before they existed;
---                                       this script already contains their changes
---   05 seed admin demo                  optional demo data for the Admin pages
---   06 seed review queue demo           optional, needs 05
---   08 seed super admins                optional: two Super Admin logins (development only)
+--   01 this script        the whole schema: tables, keys, indexes, views
+--   02 seed data          3 departments, 2 Super Admins, 1 Manager (nothing else;
+--                         leave types, accounts and requests are created in the app)
 --
 -- The database only stores data. It has NO triggers, NO stored procedures and
 -- NO CHECK constraints. Every business rule (who may file, edit or review a
@@ -49,8 +45,9 @@ CREATE TABLE departments (
 -- -----------------------------------------------------------------------------
 -- 2 Leave types (Vacation Leave, Sick Leave, ...)
 --   max_carryover_days  unused days an employee may carry into the next year
---                       (0 = "No Carryover"). Stored policy only: the app has no
---                       year-end carryover workflow yet.
+--                       (0 = "No Carryover"). Leave Balances > "Apply Carryover"
+--                       copies min(unused last-year days, this cap) into
+--                       employee_leave_balances.carryover_days (rule R58).
 --   allow_adjustments   TRUE = HR may add a signed adjustment (+ / - days) to a
 --                       balance of this leave type (employee_leave_balances.adjustment_days).
 -- -----------------------------------------------------------------------------
@@ -73,6 +70,7 @@ CREATE TABLE leave_types (
 --   employment_status: 'Active' / 'Inactive'
 --   access_role:       'Employee' / 'Manager' / 'Admin' / 'Super Admin'
 --   review_available:  FALSE = this Manager is away and cannot review requests
+--                      (set on Team Coverage > Manager Availability, rule R61)
 -- -----------------------------------------------------------------------------
 CREATE TABLE employees (
     employee_id        INT            NOT NULL AUTO_INCREMENT,

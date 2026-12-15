@@ -19,10 +19,12 @@ public class LeaveConfigViewModel
     public int InactiveTypes { get; set; }
 
     /// <summary>
-    /// "Pending Carryover Approvals" card. TODO: the database has no carryover approval workflow yet
-    /// (same as AdminDashboardViewModel.PendingCarryovers), so this stays 0 until that feature is built.
+    /// "Carryover to Apply" card: balances of <see cref="CarryoverYear"/> whose carryover differs from the
+    /// previous year's unused days (rule R58). Same number as on the dashboard; applied on Leave Balances.
     /// </summary>
     public int PendingCarryovers { get; set; }
+
+    public int CarryoverYear { get; set; }
 
     // ---------------- Notification bell ----------------
 

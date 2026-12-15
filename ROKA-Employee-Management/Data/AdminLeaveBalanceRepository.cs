@@ -25,12 +25,13 @@ namespace ROKA_Employee_Management.Data
                 ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is missing.");
         }
 
-        // Which employees the page lists: Active Employees and Managers; HR Admins too for a Super Admin.
-        // Super Admins are never listed (their balances are kept outside routine administration).
+        // Which employees the page lists: Active Employees and Managers; for a Super Admin also HR Admins
+        // and the other Super Admins (IncludeHrAdmins = "the caller is a Super Admin"). The caller's own
+        // balance is removed by the service (R47: nobody maintains their own balance).
         private const string ScopeSql = @"
                 e.employment_status = 'Active'
                 AND (e.access_role IN ('Employee', 'Manager')
-                     OR (@IncludeHrAdmins AND e.access_role = 'Admin'))";
+                     OR (@IncludeHrAdmins AND e.access_role IN ('Admin', 'Super Admin')))";
 
         private const string RowSelect = @"
             SELECT e.employee_id AS EmployeeId,
@@ -184,6 +185,119 @@ namespace ROKA_Employee_Management.Data
 
             await transaction.CommitAsync();
             return created;
+        }
+
+        // =====================================================================
+        // Carryover (rule R58 in Services/AdminLeaveBalanceService.cs)
+        // =====================================================================
+
+        /// <summary>
+        /// The balances of @Year (in the page's scope, never the actor's own) whose carryover is not what the
+        /// unused days of @Year - 1 allow:
+        ///   NewCarryover = min(max carryover of the type, max(0, total(Y-1) - approved(Y-1) - pending(Y-1)))
+        /// Only leave types that allow carryover (max &gt; 0) and balances that have a row for the previous year.
+        /// UsedDays = days already Approved from the target balance (rule R51 decides whether it can be applied).
+        /// </summary>
+        private const string CarryoverPlanSql = @"
+            SELECT x.EmployeeId, x.LeaveTypeId, x.CurrentCarryover, x.NewCarryover, x.BaseDays, x.UsedDays
+              FROM (
+                    SELECT b.employee_id AS EmployeeId,
+                           b.leave_type_id AS LeaveTypeId,
+                           b.carryover_days AS CurrentCarryover,
+                           CAST(LEAST(lt.max_carryover_days,
+                                      GREATEST(0, p.entitlement_days + p.carryover_days + p.adjustment_days
+                                                  - COALESCE((SELECT SUM(lr.requested_days) FROM leave_requests lr
+                                                               WHERE lr.employee_id = p.employee_id
+                                                                 AND lr.leave_type_id = p.leave_type_id
+                                                                 AND lr.balance_year = p.balance_year
+                                                                 AND lr.status IN ('Approved', 'Pending')), 0)))
+                                AS SIGNED) AS NewCarryover,
+                           CAST(b.entitlement_days + b.adjustment_days AS SIGNED) AS BaseDays,
+                           CAST(COALESCE((SELECT SUM(lr.requested_days) FROM leave_requests lr
+                                           WHERE lr.employee_id = b.employee_id
+                                             AND lr.leave_type_id = b.leave_type_id
+                                             AND lr.balance_year = b.balance_year
+                                             AND lr.status = 'Approved'), 0) AS SIGNED) AS UsedDays
+                      FROM employee_leave_balances b
+                      JOIN employees e ON e.employee_id = b.employee_id
+                      JOIN leave_types lt ON lt.leave_type_id = b.leave_type_id
+                      JOIN employee_leave_balances p ON p.employee_id = b.employee_id
+                                                    AND p.leave_type_id = b.leave_type_id
+                                                    AND p.balance_year = b.balance_year - 1
+                     WHERE b.balance_year = @Year
+                       AND lt.max_carryover_days > 0
+                       AND e.employee_id <> @ActorId
+                       AND " + ScopeSql + @"
+                   ) x
+             WHERE x.NewCarryover <> x.CurrentCarryover";
+
+        private sealed class CarryoverPlanRow
+        {
+            public int EmployeeId { get; set; }
+            public int LeaveTypeId { get; set; }
+            public int CurrentCarryover { get; set; }
+            public int NewCarryover { get; set; }
+            public long BaseDays { get; set; }
+            public int UsedDays { get; set; }
+
+            /// <summary>R51: the new total may not drop below the days already approved.</summary>
+            public bool CanApply => BaseDays + NewCarryover >= UsedDays;
+        }
+
+        /// <summary>How many balances of the year would change if the carryover were applied now.</summary>
+        public async Task<int> CountCarryoverAsync(int year, bool includeHrAdmins, int actorId)
+        {
+            using var connection = new MySqlConnection(_connectionString);
+            var plan = await connection.QueryAsync<CarryoverPlanRow>(CarryoverPlanSql,
+                new { Year = year, IncludeHrAdmins = includeHrAdmins, ActorId = actorId });
+            return plan.Count(p => p.CanApply);
+        }
+
+        /// <summary>
+        /// Sets the carryover of every balance in the plan, in ONE transaction. The target balances are locked
+        /// first (the same row lock a leave approval takes), the plan is worked out again under that lock, and every
+        /// changed balance gets a "balance.updated" audit entry with its before / after values.
+        /// Returns how many balances changed and how many were skipped because of rule R51.
+        /// </summary>
+        public async Task<(int Applied, int Skipped)> ApplyCarryoverAsync(int year, bool includeHrAdmins, int actorId)
+        {
+            using var connection = new MySqlConnection(_connectionString);
+            await connection.OpenAsync();
+            await using var transaction = await connection.BeginTransactionAsync();
+
+            var args = new { Year = year, IncludeHrAdmins = includeHrAdmins, ActorId = actorId };
+
+            await connection.QueryAsync<int>(@"
+                SELECT 1
+                  FROM employee_leave_balances b
+                  JOIN employees e ON e.employee_id = b.employee_id
+                 WHERE b.balance_year = @Year
+                   AND " + ScopeSql + @"
+                   FOR UPDATE", args, transaction);
+
+            var plan = (await connection.QueryAsync<CarryoverPlanRow>(CarryoverPlanSql, args, transaction)).ToList();
+            var reason = string.Create(CultureInfo.InvariantCulture, $"Carryover of unused {year - 1} days applied");
+
+            var applied = 0;
+            foreach (var row in plan.Where(p => p.CanApply))
+            {
+                var before = await AuditWriter.LeaveBalanceSnapshotAsync(connection, transaction, row.EmployeeId, row.LeaveTypeId, year);
+
+                await connection.ExecuteAsync(@"
+                    UPDATE employee_leave_balances
+                       SET carryover_days = @NewCarryover
+                     WHERE employee_id = @EmployeeId AND leave_type_id = @LeaveTypeId AND balance_year = @Year",
+                    new { row.NewCarryover, row.EmployeeId, row.LeaveTypeId, Year = year }, transaction);
+
+                var after = await AuditWriter.LeaveBalanceSnapshotAsync(connection, transaction, row.EmployeeId, row.LeaveTypeId, year);
+                await AuditWriter.AddAsync(connection, transaction, new AuditEntry(
+                    actorId, AuditEvents.BalanceUpdated, "leave_balance", BalanceKey(row.EmployeeId, row.LeaveTypeId, year),
+                    before, after, reason));
+                applied++;
+            }
+
+            await transaction.CommitAsync();
+            return (applied, plan.Count - applied);
         }
 
         /// <summary>audit_events.entity_id of one balance: "employeeId:leaveTypeId:year".</summary>

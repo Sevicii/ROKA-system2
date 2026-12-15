@@ -27,11 +27,13 @@ namespace ROKA_Employee_Management.Services
     {
         private readonly AdminRepository _admin;
         private readonly RequestRepository _requests;
+        private readonly AdminLeaveBalanceService _balances;
 
-        public AdminService(AdminRepository admin, RequestRepository requests)
+        public AdminService(AdminRepository admin, RequestRepository requests, AdminLeaveBalanceService balances)
         {
             _admin = admin;
             _requests = requests;
+            _balances = balances;
         }
 
         // =====================================================================
@@ -43,10 +45,13 @@ namespace ROKA_Employee_Management.Services
             var stats = await _admin.GetStatsAsync(adminId);
             var departments = await _admin.GetDepartmentCoverageAsync();
             var queue = await _admin.GetAdminQueueAsync(adminId);
+            var carryover = await _balances.GetCarryoverSummaryAsync(adminId);   // R58
 
             return new AdminDashboardViewModel
             {
                 PendingAdminReview = (int)stats.PendingAdminReview,
+                PendingCarryovers = carryover.Pending,
+                CarryoverYear = carryover.Year,
                 ActiveManagers = (int)stats.ActiveManagers,
                 ActiveEmployees = (int)stats.ActiveEmployees,
                 TotalTeams = (int)stats.TotalTeams,

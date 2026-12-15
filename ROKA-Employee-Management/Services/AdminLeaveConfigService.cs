@@ -27,11 +27,15 @@ namespace ROKA_Employee_Management.Services
         private readonly AdminRepository _admin;
         private readonly RequestRepository _requests;
 
-        public AdminLeaveConfigService(AdminLeaveConfigRepository leave, AdminRepository admin, RequestRepository requests)
+        private readonly AdminLeaveBalanceService _balances;
+
+        public AdminLeaveConfigService(AdminLeaveConfigRepository leave, AdminRepository admin, RequestRepository requests,
+                                       AdminLeaveBalanceService balances)
         {
             _leave = leave;
             _admin = admin;
             _requests = requests;
+            _balances = balances;
         }
 
         // =====================================================================
@@ -42,11 +46,14 @@ namespace ROKA_Employee_Management.Services
         {
             var rows = await _leave.GetLeaveTypesAsync();
             var dashboard = await _admin.GetStatsAsync(adminId);   // only for the notification bell
+            var carryover = await _balances.GetCarryoverSummaryAsync(adminId);   // R58
 
             return new LeaveConfigViewModel
             {
                 ActiveTypes = rows.Count(r => r.IsActive),
                 InactiveTypes = rows.Count(r => !r.IsActive),
+                PendingCarryovers = carryover.Pending,
+                CarryoverYear = carryover.Year,
                 PendingAdminReview = (int)dashboard.PendingAdminReview,
                 Rows = rows
             };

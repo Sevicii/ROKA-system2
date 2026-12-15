@@ -15,7 +15,7 @@ public static class TestDatabase
 {
     public static readonly int[] BalanceYears = TestDates.BalanceYears;
 
-    // BCrypt hash of "Password123!" (same hash format as Database/02_seed_login_accounts.sql).
+    // BCrypt hash of "Password123!" (same hash format as Database/02_seed_data.sql).
     private const string PasswordHash = "$2a$11$8WrAjJKr5h5Z8Xq5qtw0ZeiIk8UBuMwRJ.Wv5U3.cbRfuzqBxcLsq";
 
     private static MySqlConnection Open() => new(TestSettings.ConnectionString);
@@ -49,7 +49,7 @@ public static class TestDatabase
             ON DUPLICATE KEY UPDATE login_email = VALUES(login_email), password_hash = VALUES(password_hash), account_status = 'Active'",
             new { employeeId, email = TestSettings.EmployeeEmail, hash = PasswordHash }, tx);
 
-        // The forced "change your password" screen (script 09) must not interrupt the tests.
+        // The forced "change your password" screen (user_accounts.must_change_password) must not interrupt the tests.
         var hasMustChange = await db.ExecuteScalarAsync<long>(@"
             SELECT COUNT(*) FROM information_schema.columns
              WHERE table_schema = DATABASE() AND table_name = 'user_accounts' AND column_name = 'must_change_password'",

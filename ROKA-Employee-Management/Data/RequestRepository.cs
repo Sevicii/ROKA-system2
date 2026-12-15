@@ -69,10 +69,13 @@ namespace ROKA_Employee_Management.Data
         // Reading
         // =====================================================================
 
-        /// <summary>The employee's role, status, manager and wage (null if not found).</summary>
+        /// <summary>
+        /// The employee's role, status, manager and wage (null if not found), plus whether their direct
+        /// manager and their department's fallback can review right now (Data/CoverageSql.cs).
+        /// </summary>
         public async Task<RequesterInfo?> GetRequesterAsync(int employeeId)
         {
-            const string sql = @"
+            var sql = $@"
                 SELECT e.employee_id           AS EmployeeId,
                        e.access_role           AS AccessRole,
                        e.employment_status     AS EmploymentStatus,
@@ -80,10 +83,18 @@ namespace ROKA_Employee_Management.Data
                        e.manager_id            AS ManagerId,
                        d.fallback_manager_id   AS FallbackManagerId,
                        e.wage_per_day          AS WagePerDay,
-                       e.review_available      AS ReviewAvailable
+                       e.review_available      AS ReviewAvailable,
+                       CASE WHEN m.employee_id IS NOT NULL AND {CoverageSql.EligibleManager("m", "mua")}
+                            THEN TRUE ELSE FALSE END AS ManagerEligible,
+                       CASE WHEN f.employee_id IS NOT NULL AND {CoverageSql.EligibleManager("f", "fua")}
+                            THEN TRUE ELSE FALSE END AS FallbackEligible
                   FROM employees e
                   JOIN departments d ON d.department_id = e.department_id
                   LEFT JOIN user_accounts ua ON ua.employee_id = e.employee_id
+                  LEFT JOIN employees m ON m.employee_id = e.manager_id
+                  LEFT JOIN user_accounts mua ON mua.employee_id = m.employee_id
+                  LEFT JOIN employees f ON f.employee_id = d.fallback_manager_id
+                  LEFT JOIN user_accounts fua ON fua.employee_id = f.employee_id
                  WHERE e.employee_id = @EmployeeId";
 
             using var connection = new MySqlConnection(_connectionString);
@@ -193,45 +204,11 @@ namespace ROKA_Employee_Management.Data
         // Writing: the requester
         // =====================================================================
 
-        /// <summary>Saves a new Pending leave request. Returns its id.</summary>
-        public async Task<int> InsertLeaveAsync(int employeeId, int leaveTypeId, DateTime startDate, DateTime endDate,
-                                                decimal wagePerDay, string reason, int? reviewerId)
-        {
-            const string sql = @"
-                INSERT INTO leave_requests
-                       (employee_id, leave_type_id, balance_year, start_date, end_date,
-                        wage_per_day_applied, reason, status, assigned_reviewer_id)
-                VALUES (@EmployeeId, @LeaveTypeId, @Year, @StartDate, @EndDate,
-                        @WagePerDay, @Reason, 'Pending', @ReviewerId);
-                SELECT LAST_INSERT_ID();";
-
-            using var connection = new MySqlConnection(_connectionString);
-            await connection.OpenAsync();
-            using var transaction = await connection.BeginTransactionAsync();
-
-            var id = await connection.ExecuteScalarAsync<int>(sql, new
-            {
-                EmployeeId = employeeId,
-                LeaveTypeId = leaveTypeId,
-                Year = startDate.Year,
-                StartDate = startDate.Date,
-                EndDate = endDate.Date,
-                WagePerDay = wagePerDay,
-                Reason = reason,
-                ReviewerId = reviewerId
-            }, transaction);
-
-            // Audit: who the router picked (actor NULL = the system router).
-            await AuditWriter.RecordRoutingAsync(connection, transaction, AuditEvents.RoutingAssigned, null, RequestTypes.Leave, id);
-
-            await transaction.CommitAsync();
-            return id;
-        }
-
         /// <summary>
         /// Saves a new Pending leave request as one or more calendar-year segments, in one
         /// transaction. Each segment uses its own start year as the balance year; every
         /// segment after the first stores linked_leave_request_id = the first segment's id.
+        /// Every segment gets its own "routing.assigned" audit entry in the same transaction.
         /// Returns the new ids in segment order.
         /// </summary>
         public async Task<List<int>> InsertLeaveSegmentsAsync(int employeeId, int leaveTypeId, IReadOnlyList<Services.LeaveSegment> segments,
@@ -270,6 +247,10 @@ namespace ROKA_Employee_Management.Data
             // The file belongs to the first segment; the others link to it.
             if (attachment != null)
                 await AttachmentRepository.InsertAsync(connection, transaction, ids[0], attachment);
+
+            // Audit: who the router picked for each segment (actor NULL = the system router).
+            foreach (var id in ids)
+                await AuditWriter.RecordRoutingAsync(connection, transaction, AuditEvents.RoutingAssigned, null, RequestTypes.Leave, id);
 
             await transaction.CommitAsync();
             return ids;

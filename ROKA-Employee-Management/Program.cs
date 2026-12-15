@@ -44,6 +44,13 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.LoginPath = "/Account/Login";               // not logged in -> go here
         options.LogoutPath = "/Account/Logout";
         options.AccessDeniedPath = "/Account/AccessDenied"; // wrong role -> go here
+
+        // R59: on every page request the cookie is compared with the database, so a user who was deactivated,
+        // changed role or had their password reset is signed out at once (Services/AccountSessionValidator.cs).
+        options.Events = new CookieAuthenticationEvents
+        {
+            OnValidatePrincipal = AccountSessionValidator.ValidateAsync
+        };
     });
 
 var app = builder.Build();

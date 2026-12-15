@@ -4,7 +4,7 @@
 @{
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
     ViewData["Title"] = "Admin Review Queue";
-    ViewData["Subtitle"] = "HR Admin · Direct Review of Manager Personal Requests & Uncovered Team Requests";
+    ViewData["Subtitle"] = "HR Admin · Direct Review of Personal Requests & Uncovered Team Requests";
     ViewData["ActiveNav"] = "queue";
     ViewData["SearchPlaceholder"] = "Search requests, requesters, departments...";
     ViewData["HasNotifications"] = Model.HasNotifications;
@@ -30,7 +30,7 @@
     <section id="rq-stats" class="dash-stats admin-stats rq-stats" aria-label="Review queue summary">
 
         <article id="rq-stat-pending" class="dash-stat" data-testid="rq-stat-pending"
-                 title="Manager requests and requests of uncovered employees waiting for an Admin">
+                 title="Personal requests (Managers and above) and requests of uncovered employees waiting for an Admin">
             <span class="dash-stat-icon dash-stat-icon--peach">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                     <rect x="3.5" y="5" width="17" height="15.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7" />
@@ -45,7 +45,7 @@
         </article>
 
         <article id="rq-stat-manager" class="dash-stat" data-testid="rq-stat-manager"
-                 title="Pending requests filed by Managers. A Manager cannot approve their own request.">
+                 title="Pending requests filed by Managers, HR Admins and Super Admins. Nobody approves their own request.">
             <span class="dash-stat-icon dash-stat-icon--blue">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                     <circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.7" />
@@ -53,7 +53,7 @@
                 </svg>
             </span>
             <div>
-                <p class="dash-stat-label">Manager Personal Requests</p>
+                <p class="dash-stat-label">Personal Requests</p>
                 <p id="rq-stat-manager-value" class="dash-stat-value" data-testid="rq-stat-manager-value">@Model.PendingManager Awaiting</p>
                 <p class="dash-stat-note">Routed to Admin, no self-approval</p>
             </div>
@@ -112,7 +112,7 @@
             <div class="rq-filters">
                 <div class="portal-tabs rq-tabs" role="group" aria-label="Filter the queue">
                     <button type="button" class="is-active" data-rq-tab="pending" aria-pressed="true" data-testid="rq-tab-pending">All Pending</button>
-                    <button type="button" data-rq-tab="manager" aria-pressed="false" data-testid="rq-tab-manager">Manager Personal</button>
+                    <button type="button" data-rq-tab="manager" aria-pressed="false" data-testid="rq-tab-manager">Personal Requests</button>
                     <button type="button" data-rq-tab="uncovered" aria-pressed="false" data-testid="rq-tab-uncovered">Uncovered Teams</button>
                     <button type="button" data-rq-tab="approved" aria-pressed="false" data-testid="rq-tab-approved">Approved</button>
                     <button type="button" data-rq-tab="rejected" aria-pressed="false" data-testid="rq-tab-rejected">Rejected</button>

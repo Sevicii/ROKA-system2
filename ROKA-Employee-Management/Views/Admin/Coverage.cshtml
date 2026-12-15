@@ -18,9 +18,14 @@
 
 @section Scripts {
     <script src="~/js/coverage.js" asp-append-version="true"></script>
+    <script src="~/js/departments.js" asp-append-version="true"></script>
 }
 
 @section TopbarActions {
+    <button id="dept-new-button" type="button" class="dash-button dash-button--ghost cv-assign-button" data-testid="dept-new-button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        New Department
+    </button>
     <button id="cv-assign-button" type="button" class="dash-button cv-assign-button" data-testid="cv-assign-button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
         Assign Fallback
@@ -165,6 +170,7 @@
                             data-multi="@(r.IsMultiTeam ? "true" : "false")" data-staff="@r.ActiveStaff"
                             data-fallback-id="@r.FallbackManagerId" data-fallback-name="@r.FallbackName"
                             data-fallback-label="@r.FallbackLabel" data-fallback-problem="@r.FallbackProblem"
+                            data-description="@r.Description"
                             data-search="@r.SearchText">
                             <td class="cv-dept">@r.DepartmentName</td>
                             <td title="@r.DirectTitle"><span class="@(r.DirectManagers.Count == 0 ? "cv-none" : null)">@r.DirectLabel</span></td>
@@ -180,23 +186,15 @@
                             <td>@r.StaffLabel</td>
                             <td><span class="@(r.IsCovered ? "cv-status cv-status--covered" : "cv-status cv-status--uncovered")">@r.StatusLabel</span></td>
                             <td>
-                                @if (r.IsCovered)
-                                {
-                                    <button type="button" class="cv-link" data-cv-action="edit" aria-label="Edit the fallback of @r.DepartmentName">
-                                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                                            <path d="M4 20l1-4.2L16.6 4.2a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.2 19 4 20Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-                                            <path d="M14.5 6.5l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-                                        </svg>
-                                        Edit
-                                    </button>
-                                }
-                                else
-                                {
-                                    <button type="button" class="dash-button cv-row-assign" data-cv-action="edit" aria-label="Assign a fallback to @r.DepartmentName">
-                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-                                        Assign
-                                    </button>
-                                }
+                                @* The fallback is assigned or changed with "Assign Fallback" at the top of the page. *@
+                                <button type="button" class="dash-button cv-row-assign" data-dept-action="edit" data-testid="dept-edit-@r.DepartmentId"
+                                        aria-label="Rename, describe or deactivate @r.DepartmentName">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M4 20l1-4.2L16.6 4.2a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.2 19 4 20Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                                        <path d="M14.5 6.5l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                                    </svg>
+                                    Edit
+                                </button>
                             </td>
                         </tr>
                     }
@@ -209,7 +207,150 @@
 
         <p class="admin-footnote">* Updating coverage re-evaluates unassigned Pending routing without altering finalized decisions or valid claims.</p>
     </section>
+
+    <!-- ========== Manager availability (R61) ========== -->
+    <section id="dept-admin" class="dash-panel cv-directory" data-testid="mgr-availability" aria-labelledby="mgr-title"
+             data-create-url="@Url.Action("CreateDepartment", "Admin")"
+             data-update-url="@Url.Action("UpdateDepartment", "Admin")"
+             data-status-url="@Url.Action("SetDepartmentStatus", "Admin")"
+             data-preview-availability-url="@Url.Action("PreviewAvailability", "Admin")"
+             data-availability-url="@Url.Action("SetAvailability", "Admin")">
+
+        <h2 id="mgr-title" class="dash-panel-title">Manager Availability</h2>
+        <p class="admin-footnote">
+            A Manager marked away gets no new requests. Their waiting requests move to the employee's own Manager, the
+            department's fallback, or the Admin queue. Marking them available again moves their team's requests back.
+        </p>
+
+        <div class="dash-table-scroll cv-table-scroll">
+            <table class="dash-table cv-table" data-testid="mgr-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Manager</th>
+                        <th scope="col">Department</th>
+                        <th scope="col">Direct Reports</th>
+                        <th scope="col">Fallback For</th>
+                        <th scope="col">Pending Reviews</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="mgr-body">
+                    @foreach (var m in Model.ManagerAvailability)
+                    {
+                        <tr data-id="@m.EmployeeId" data-name="@m.Name" data-available="@(m.ReviewAvailable ? "true" : "false")">
+                            <td class="cv-dept">@m.Name</td>
+                            <td>@m.DepartmentName</td>
+                            <td>@m.DirectReports</td>
+                            <td>@m.CoversTeams @(m.CoversTeams == 1 ? "team" : "teams")</td>
+                            <td>@m.PendingReviews</td>
+                            <td><span class="@(m.ReviewAvailable ? "cv-status cv-status--covered" : "cv-status cv-status--uncovered")">@m.StatusLabel</span></td>
+                            <td>
+                                <button type="button" class="cv-link" data-mgr-action="toggle" data-testid="mgr-toggle-@m.EmployeeId">@m.ActionLabel</button>
+                            </td>
+                        </tr>
+                    }
+                    @if (Model.ManagerAvailability.Count == 0)
+                    {
+                        <tr class="admin-empty"><td colspan="7">No active Managers yet.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    @if (Model.InactiveDepartments.Count > 0)
+    {
+        <!-- ========== Inactive departments (R60) ========== -->
+        <section class="dash-panel cv-directory" data-testid="dept-inactive" aria-labelledby="dept-inactive-title">
+            <h2 id="dept-inactive-title" class="dash-panel-title">Inactive Departments</h2>
+            <div class="dash-table-scroll cv-table-scroll">
+                <table class="dash-table cv-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Department</th>
+                            <th scope="col">Description</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dept-inactive-body">
+                        @foreach (var d in Model.InactiveDepartments)
+                        {
+                            <tr data-id="@d.DepartmentId" data-name="@d.DepartmentName">
+                                <td class="cv-dept">@d.DepartmentName</td>
+                                <td>@(string.IsNullOrEmpty(d.Description) ? "—" : d.Description)</td>
+                                <td>
+                                    <button type="button" class="cv-link" data-dept-action="reactivate" data-testid="dept-reactivate-@d.DepartmentId">Reactivate</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
 </main>
+
+<!-- ========== New / Edit department popup (R60) ========== -->
+<dialog id="dept-dialog" class="dash-dialog cv-dialog" data-testid="dept-dialog" aria-labelledby="dept-dialog-title">
+    <form id="dept-form" class="dash-dialog-card" novalidate autocomplete="off">
+        <header class="dash-dialog-head">
+            <h2 id="dept-dialog-title" class="dash-dialog-title">New department</h2>
+            <button type="button" class="dash-dialog-close" data-dept-close aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </button>
+        </header>
+
+        <div class="cv-form-grid">
+            <div class="cv-field cv-field--wide">
+                <label class="dash-label" for="dept-name">Department name</label>
+                <input id="dept-name" class="cv-input" type="text" maxlength="@CoverageRules.MaxDepartmentName" data-testid="dept-name" />
+            </div>
+            <div class="cv-field cv-field--wide">
+                <label class="dash-label" for="dept-description">Description <span class="cv-optional">(optional)</span></label>
+                <textarea id="dept-description" class="cv-input cv-textarea" rows="2" maxlength="@CoverageRules.MaxDepartmentDescription" data-testid="dept-description"></textarea>
+            </div>
+        </div>
+
+        <p id="dept-deactivate-hint" class="cv-hint" hidden>
+            A department can only be deactivated when nobody active belongs to it. Its fallback Manager is removed.
+        </p>
+        <p id="dept-error" class="dash-field-error" role="alert" hidden></p>
+
+        <footer class="dash-dialog-actions">
+            <button id="dept-deactivate" type="button" class="dash-button dash-button--ghost" data-testid="dept-deactivate" hidden>Deactivate</button>
+            <button type="button" class="dash-button dash-button--ghost" data-dept-close>Cancel</button>
+            <button id="dept-save" type="submit" class="dash-button" data-testid="dept-save">Save</button>
+        </footer>
+    </form>
+</dialog>
+
+<!-- ========== Mark away / available popup (R61) ========== -->
+<dialog id="mgr-dialog" class="dash-dialog cv-dialog" data-testid="mgr-dialog" aria-labelledby="mgr-dialog-title">
+    <div class="dash-dialog-card">
+        <header class="dash-dialog-head">
+            <h2 id="mgr-dialog-title" class="dash-dialog-title">Manager availability</h2>
+            <button type="button" class="dash-dialog-close" data-mgr-close aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </button>
+        </header>
+
+        <p id="mgr-confirm-title" class="cv-confirm-title" data-testid="mgr-confirm-title"></p>
+        <ul id="mgr-confirm-lines" class="cv-confirm-lines" data-testid="mgr-confirm-lines"></ul>
+
+        <div class="cv-field cv-field--wide">
+            <label class="dash-label" for="mgr-reason">Note <span class="cv-optional">(optional, saved in the audit log)</span></label>
+            <textarea id="mgr-reason" class="cv-input cv-textarea" rows="2" maxlength="500" data-testid="mgr-reason"></textarea>
+        </div>
+
+        <p id="mgr-error" class="dash-field-error" role="alert" hidden></p>
+
+        <footer class="dash-dialog-actions">
+            <button type="button" class="dash-button dash-button--ghost" data-mgr-close>Cancel</button>
+            <button id="mgr-confirm" type="button" class="dash-button" data-testid="mgr-confirm">Confirm</button>
+        </footer>
+    </div>
+</dialog>
 
 <!-- ========== Assign / Edit popup (step 1: choose, step 2: confirm) ========== -->
 <dialog id="cv-dialog" class="dash-dialog cv-dialog" data-testid="cv-dialog" aria-labelledby="cv-dialog-title">
