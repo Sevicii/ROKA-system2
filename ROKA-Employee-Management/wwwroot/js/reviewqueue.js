@@ -232,7 +232,6 @@
         const d = row.dataset;
         currentRow = row;
         byId('rq-review-title').textContent = `Review ${d.type.toLowerCase()} request`;
-        byId('rq-review-summary').textContent = `${d.requester} · ${d.reason}`;
         byId('rq-review-id').textContent = d.id;
         byId('rq-review-type').textContent = d.type;
         byId('rq-review-requester').textContent = d.requester;
@@ -306,7 +305,6 @@
         const decided = d.status !== 'Pending';
 
         byId('rq-view-title').textContent = `${d.type} request details`;
-        byId('rq-view-summary').textContent = `${d.requester} · ${d.reason}`;
         show('rq-view-id', d.id);
         show('rq-view-type', d.type);
         show('rq-view-requester', d.requester);

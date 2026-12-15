@@ -1,0 +1,35 @@
+@model MyRequestsViewModel
+@using ROKA_Employee_Management.Models
+@{
+    // The same page as /Admin/MyRequests and /Manager/MyRequests, inside the Employee layout (Employee sidebar).
+    // It replaces the old Leave / Overtime / Undertime request pages.
+    Layout = "_DashboardLayout";
+    ViewData["Title"] = "My Requests";
+    // The line break is kept by myrequests.css (white-space: pre-line); without the css it is just a space.
+    ViewData["Subtitle"] = "Personal Leave, Overtime &\nUndertime Applications (Manager Review)";
+    ViewData["ActiveNav"] = "myrequests";
+    ViewData["SearchPlaceholder"] = "Search requests, history...";
+    // Endpoints the shared page (myrequests.js) posts to.
+    Model.CreateUrl = Url.Action("CreateMyRequest", "Requests")!;
+    Model.UpdateUrl = Url.Action("UpdateMyRequest", "Requests")!;
+    Model.DeleteUrl = Url.Action("DeleteMyRequest", "Requests")!;
+}
+
+@section Styles {
+    @* admin.css holds the shared stat-card, sort-menu and footnote styles this page uses. *@
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/myrequests.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script src="~/js/myrequests.js" asp-append-version="true"></script>
+}
+
+@section TopbarActions {
+    <button id="mr-new-button" type="button" class="dash-button mr-new-button" data-testid="mr-new-button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        New Request
+    </button>
+}
+
+<partial name="_MyRequestsPage" model="Model" />

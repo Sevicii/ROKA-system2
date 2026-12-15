@@ -1,10 +1,11 @@
 ﻿/* =========================================================
-   ROKA – Admin "My Requests"
+   ROKA – "My Requests" (Admin, Manager and Employee: Views/Shared/_MyRequestsPage.cshtml)
    Place at: wwwroot/js/myrequests.js
 
    Everything the My Requests page does in the browser: the status tabs (Pending / Approved /
-   Rejected / All), search, the Sort menu, the View popup (details + tracker) and the New Request
-   popup that calls AdminController.CreateMyRequest.
+   Rejected / All), search, the Sort menu, the View popup (details + tracker) and the New Request /
+   Edit / Delete popups. The endpoints come from #mr-directory (data-create-url, data-update-url,
+   data-delete-url), so the same file serves /Admin, /Manager and /Requests "My Requests".
    The notification bell, the profile menu and the "saved" toast after a reload
    are handled by admin.js / Dashboard.js, like on the other Admin pages.
    The server repeats every check made here, so nothing in this file is a security rule.
@@ -262,22 +263,31 @@
         viewDialog.showModal();
     }
 
+    // View, Edit and Delete buttons in the Action column (Edit / Delete are only on Pending rows).
     tbody.addEventListener('click', event => {
-        const button = event.target.closest('[data-mr-action="view"]');
+        const button = event.target.closest('[data-mr-action]');
         if (!button) return;
-        openView(button.closest('tr'));
+        const row = button.closest('tr');
+        switch (button.dataset.mrAction) {
+            case 'view': openView(row); break;
+            case 'edit': openEdit(row); break;
+            case 'delete': openDelete(row); break;
+        }
     });
 
     viewDialog.querySelectorAll('[data-mr-close]').forEach(button =>
         button.addEventListener('click', () => viewDialog.close()));
 
     // ---------------------------------------------------------
-    // New Request popup
+    // New Request / Edit popup (one form: editingRow is set while editing a Pending request)
     // ---------------------------------------------------------
     const dialog = byId('mr-new-dialog');
     const form = byId('mr-form');
     const formError = byId('mr-form-error');
     const submitButton = byId('mr-submit');
+    const dialogTitle = byId('mr-new-title');
+
+    let editingRow = null;
 
     const typeSelect = byId('mr-type');
     const leaveWrap = byId('mr-leave-wrap');
@@ -349,10 +359,11 @@
                 'Duration: ',
                 strong(days >= 1 ? `${days} ${days === 1 ? 'day' : 'days'}` : '—'));
         } else {
-            const hours = (end - start) / 3600000;
+            // Same wording as every table (RequestService.DescribeTimeSpan): "0.8 hrs (45 mins)".
+            const minutes = Math.round((end - start) / 60000);
             estimate.replaceChildren(
                 'Duration: ',
-                strong(hours > 0 ? `${Math.round(hours * 100) / 100} ${hours === 1 ? 'hr' : 'hrs'}` : '—'));
+                strong(minutes > 0 ? `${Math.round(minutes / 6) / 10} hrs (${minutes} mins)` : '—'));
         }
     }
 
@@ -386,9 +397,34 @@
     form.addEventListener('input', clearErrors);
     form.addEventListener('change', clearErrors);
 
+    function setMode(row) {
+        editingRow = row;
+        typeSelect.disabled = !!row;                            // an edit keeps the request type
+        dialogTitle.textContent = row ? `Edit request ${row.dataset.id}` : 'New request';
+        submitButton.textContent = row ? 'Save Changes' : 'Submit Request';
+    }
+
+    function openEdit(row) {
+        const d = row.dataset;
+        clearErrors();
+        setBusy(false);
+        setMode(row);
+        typeSelect.value = d.type;
+        applyType();                                            // sets the input kinds, then clears them
+        if (attachmentWrap) attachmentWrap.hidden = true;       // an edit does not change the attached file
+        leaveSelect.value = d.leaveTypeId || '';
+        startInput.value = d.start || '';
+        endInput.value = d.end || '';
+        reasonInput.value = d.reason || '';
+        updateEstimate();
+        dialog.showModal();
+        (isLeave() ? leaveSelect : startInput).focus();
+    }
+
     function openNew() {
         clearErrors();
         setBusy(false);
+        setMode(null);
         typeSelect.value = 'Leave';
         leaveSelect.value = '';
         reasonInput.value = '';
@@ -410,22 +446,32 @@
 
         const start = toDate(startInput.value);
         const end = toDate(endInput.value);
+        // An edit may keep a start that has already passed (the server allows the unchanged start).
+        const keepsStart = !!editingRow && startInput.value === editingRow.dataset.start;
 
         if (!start) return { error: [isLeave() ? 'Enter a start date.' : 'Enter a start date and time.', startInput] };
         if (!end) return { error: [isLeave() ? 'Enter an end date.' : 'Enter an end date and time.', endInput] };
 
         if (type === 'Leave') {
             if (end < start) return { error: ['The end date cannot be before the start date.', endInput] };
-            if (end.getFullYear() !== start.getFullYear())
-                return { error: ['A leave request must stay within one calendar year. File one request up to Dec 31 and another from Jan 1.', endInput] };
-            if (minDate && startInput.value < minDate) return { error: ['The start date cannot be in the past.', startInput] };
+            // A NEW request that crosses Dec 31 is accepted and split into one linked request per year (RequestService R3);
+            // only an edit must stay within one calendar year.
+            if (editingRow && end.getFullYear() !== start.getFullYear())
+                return { error: ['A leave request must stay within one calendar year. Change the dates, or delete it and file a new request (it will be split at Dec 31).', endInput] };
+            if (!keepsStart && minDate && startInput.value < minDate) return { error: ['The start date cannot be in the past.', startInput] };
         } else {
             if (end <= start) return { error: ['The end time must be after the start time.', endInput] };
-            if (minDateTime && startInput.value < minDateTime) return { error: ['The start time cannot be in the past.', startInput] };
+            if (!keepsStart && minDateTime && startInput.value < minDateTime) return { error: ['The start time cannot be in the past.', startInput] };
         }
 
         if (!reason) return { error: ['Enter a reason.', reasonInput] };
         if (reason.length > 1000) return { error: ['The reason can be at most 1000 characters.', reasonInput] };
+
+        if (editingRow) {
+            const values = { requestId: editingRow.dataset.id, start: startInput.value, end: endInput.value, reason };
+            if (type === 'Leave') values.leaveTypeId = leaveSelect.value;
+            return { value: values };
+        }
 
         const file = type === 'Leave' ? attachmentInput?.files?.[0] : null;
         if (file) {
@@ -449,12 +495,14 @@
 
         clearErrors();
         setBusy(true);
-        const response = await post(directory.dataset.createUrl, result.value);
+        const url = editingRow ? directory.dataset.updateUrl : directory.dataset.createUrl;
+        const response = await post(url, result.value);
 
         if (!response.ok) {
             setBusy(false);
             showError(response.message);
-            if (response.status === 401 || response.status === 404) setTimeout(() => location.reload(), 2500);
+            // Logged out, gone, or (when editing) decided in the meantime: reload to show the current state.
+            if ([401, 404, 409].includes(response.status)) setTimeout(() => location.reload(), 2500);
             return;
         }
 
@@ -466,6 +514,67 @@
         button.addEventListener('click', () => { if (!busy) dialog.close(); }));
     dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
 
+    // ---------------------------------------------------------
+    // Delete popup (Pending requests only; the server checks again)
+    // ---------------------------------------------------------
+    const deleteDialog = byId('mr-delete-dialog');
+    const deleteError = byId('mr-delete-error');
+    const deleteButton = byId('mr-delete-confirm');
+    let deletingId = null;
+    let deleting = false;
+
+    function openDelete(row) {
+        deletingId = row.dataset.id;
+        byId('mr-delete-id').textContent = deletingId;
+        deleteError.hidden = true;
+        deleteButton.disabled = false;
+        deleting = false;
+        deleteDialog.showModal();
+    }
+
+    deleteButton?.addEventListener('click', async () => {
+        if (deleting || !deletingId) return;
+        deleting = true;
+        deleteButton.disabled = true;
+
+        const response = await post(directory.dataset.deleteUrl, { requestId: deletingId });
+        if (!response.ok) {
+            deleting = false;
+            deleteButton.disabled = false;
+            deleteError.textContent = response.message;
+            deleteError.hidden = false;
+            // Already decided, gone or logged out: reload so the table shows the current state.
+            if ([401, 404, 409].includes(response.status)) setTimeout(() => location.reload(), 2500);
+            return;
+        }
+
+        deleteDialog.close();
+        reloadWithNotice(response.message);
+    });
+
+    deleteDialog?.querySelectorAll('[data-mr-close]').forEach(button =>
+        button.addEventListener('click', () => { if (!deleting) deleteDialog.close(); }));
+    deleteDialog?.addEventListener('cancel', event => { if (deleting) event.preventDefault(); });
+
+    // The "submitted" toast after the reload. On Admin pages admin.js (loaded first) has already shown
+    // and removed it; the Manager page has no admin.js, so it is shown here.
+    try {
+        const notice = sessionStorage.getItem('roka-admin-notice');
+        const toastEl = byId('admin-toast');
+        if (notice && toastEl) {
+            sessionStorage.removeItem('roka-admin-notice');
+            toastEl.textContent = notice;
+            toastEl.hidden = false;
+            setTimeout(() => { toastEl.hidden = true; }, 5000);
+        }
+    } catch { /* storage can be blocked; the page still works */ }
+
     // Initial state
     applyFilters();
+
+    // "New Request" on the Employee dashboard links here as .../MyRequests#new: open the popup straight away.
+    if (location.hash === '#new') {
+        history.replaceState(null, '', location.pathname + location.search);
+        openNew();
+    }
 })();

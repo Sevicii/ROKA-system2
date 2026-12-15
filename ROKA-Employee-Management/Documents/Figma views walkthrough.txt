@@ -4,10 +4,8 @@ Reference: imported ROKA design pQu7o6w1kn00D5AgXAZwaR, inspected through direct
 
 Added screens and routes
 - / : (landing page removed) now redirects to /Account/Login, which sends a signed-in user on to their own dashboard.
-- /Requests/Leave : personal leave balances, request list and application form.
-- /Requests/Overtime : personal overtime totals, list and submission form.
-- /Requests/Undertime : personal undertime totals, list and submission form.
-- /Requests/History : combined personal history, type filters, sorting, decisions and detail/edit/delete dialogs.
+- /Requests/MyRequests : the employee's own leave, overtime and undertime requests on the same shared "My Requests" page Managers and Admins use (New Request / Edit / Delete popups, status tabs). The old per-type pages /Requests/Leave, /Requests/Overtime and /Requests/Undertime were removed.
+- /Requests/History : combined personal history for every role (Employee, Manager, HR Admin, Super Admin), type filters, sorting, decisions and detail/edit/delete dialogs.
 - /Manager : pending assigned team requests, team coverage and summary cards.
 - /Manager/Leave, /Manager/Overtime, /Manager/Undertime : assigned team review lists, status filters and sorting.
 - Manager rejection dialogs implement empty, invalid whitespace-only and valid reason states for all three request types.
@@ -15,8 +13,8 @@ Existing login, employee dashboard and profile menu are retained and their navig
 Reference/generated-image frames are design references, not separate application pages.
 
 How to demonstrate
-1. Run in Development and open /Requests/Leave. The development preview selector at the bottom of the sidebar switches between the seeded Employee and Manager. This is a development aid, not production authentication.
-2. As Employee, choose a leave type, dates and reason. The screen previews duration and allowance. Submit saves a Pending request to MySQL through Entity Framework.
+1. Run in Development and open /Requests/MyRequests. The development preview selector at the bottom of the sidebar switches between the seeded Employee and Manager. This is a development aid, not production authentication.
+2. As Employee, click New Request, choose Leave, a leave type, dates and reason. The popup previews the duration (the allowance is worked out and stored on submit). Submit saves a Pending request to MySQL through Entity Framework.
 3. Switch to Manager. The pending request appears in the assigned team queue. View details and approve it. The database trigger updates the employee's approved leave total.
 4. Switch back to Employee. The balance and history reflect the saved decision. Finalized requests cannot be edited or deleted.
 5. Submit overtime or undertime with start/end timestamps. Duration is calculated in whole minutes. As Manager, select Reject: blank and whitespace-only reasons keep submission disabled; leaving an invalid field shows the validation message. Enter a reason and confirm. Employee history displays the remarks.

@@ -384,20 +384,15 @@ namespace ROKA_Employee_Management.Services
             return await BuildDashboardAsync(employeeId, requests);
         }
 
-        /// <summary>A "Leave / Overtime / Undertime Requests" page, or Request History when requestType is null.</summary>
-        public async Task<RequestsPageModel> BuildRequestsPageAsync(int employeeId, string? requestType)
+        /// <summary>Request History: every request of this person (any role), all types, newest first.</summary>
+        public async Task<RequestsPageModel> BuildHistoryPageAsync(int employeeId)
         {
             var requests = await _repository.GetMyRequestsAsync(employeeId);
-            var requester = await _repository.GetRequesterAsync(employeeId);
 
             return new RequestsPageModel
             {
-                Type = requestType ?? string.Empty,
-                IsHistory = requestType == null,
                 Dashboard = await BuildDashboardAsync(employeeId, requests),
-                Records = requestType == null ? requests : requests.Where(r => r.RequestType == requestType).ToList(),
-                Allowances = requestType == RequestTypes.Leave ? await _repository.GetLeaveAllowancesAsync(employeeId) : [],
-                WagePerDay = requester?.WagePerDay ?? 0
+                Records = requests
             };
         }
 
@@ -470,15 +465,26 @@ namespace ROKA_Employee_Management.Services
             EndValue = r.EndAt.ToString(r.IsLeave ? "yyyy-MM-dd" : "yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture)
         };
 
-        /// <summary>"Dec 10, 2026 – Dec 12, 2026 (3 days)" or "Dec 10, 2026 18:00 – 20:30 (2.5 hrs)".</summary>
+        /// <summary>"Dec 10, 2026 – Dec 12, 2026 (3 days)" or "Dec 15, 2026 17:17 – Dec 15, 2026 18:02 · 0.8 hrs (45 mins)".</summary>
         public static string DescribeDates(RequestOverview r)
         {
             var c = CultureInfo.InvariantCulture;
             if (r.IsLeave)
                 return $"{r.StartAt.ToString("MMM d, yyyy", c)} – {r.EndAt.ToString("MMM d, yyyy", c)} ({r.RequestedDays} {(r.RequestedDays == 1 ? "day" : "days")})";
 
-            var end = r.EndAt.Date == r.StartAt.Date ? r.EndAt.ToString("HH:mm", c) : r.EndAt.ToString("MMM d, yyyy HH:mm", c);
-            return $"{r.StartAt.ToString("MMM d, yyyy HH:mm", c)} – {end} ({r.RequestedHours.ToString("0.##", c)} hrs)";
+            return DescribeTimeSpan(r.StartAt, r.EndAt, r.RequestedMinutes);
+        }
+
+        /// <summary>
+        /// The one wording for an Overtime / Undertime span, used by every page:
+        /// "Dec 15, 2026 17:17 – Dec 15, 2026 18:02 · 0.8 hrs (45 mins)".
+        /// </summary>
+        public static string DescribeTimeSpan(DateTime start, DateTime end, long? requestedMinutes)
+        {
+            var c = CultureInfo.InvariantCulture;
+            var minutes = requestedMinutes ?? (long)Math.Round((end - start).TotalMinutes);
+            var hours = (minutes / 60m).ToString("0.#", c);
+            return $"{start.ToString("MMM d, yyyy HH:mm", c)} – {end.ToString("MMM d, yyyy HH:mm", c)} · {hours} hrs ({minutes} mins)";
         }
     }
 }

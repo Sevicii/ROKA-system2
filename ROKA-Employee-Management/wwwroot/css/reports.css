@@ -32,7 +32,7 @@
     height: 2.5rem;
     padding: 0 0.7rem;
     font: inherit;
-    font-size: 0.95rem;
+    font-size: var(--fs-field);
     color: #14243a;
     background: #fff;
     border: 0.08rem solid #c3ccd6;
@@ -66,15 +66,17 @@
     border-radius: 0.5rem;
 }
 
-/* ---- Breakdown tables ---- */
-.rp-groups {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(32rem, 1fr));
-    gap: 1.25rem;
+/* ---- Breakdown card (one table at a time, picked by the selector on the right) ---- */
+.rp-breakdown-select {
+    min-width: 12rem;
 }
 
 .rp-table {
-    font-size: 0.95rem;
+    font-size: var(--fs-table);
+}
+
+.rp-table th {
+    font-size: var(--fs-table-head);
 }
 
 .rp-table th,
@@ -84,7 +86,7 @@
 }
 
 .rp-num {
-    text-align: right;
+    text-align: left;   /* numbers start under their column heading, like the text columns */
     font-variant-numeric: tabular-nums;
 }
 
@@ -139,10 +141,6 @@
 .rp-status--rejected { color: #b3261e; background: #fde7e5; }
 
 @media (max-width: 700px) {
-    .rp-groups {
-        grid-template-columns: 1fr;
-    }
-
     .rp-buttons {
         margin-left: 0;
     }

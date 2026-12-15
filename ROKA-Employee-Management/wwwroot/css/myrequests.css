@@ -34,72 +34,22 @@
 
     .admin-search .dash-search-input {
         padding: 0 0.6rem 0 3.1rem;
-        font-size: 1.05rem;
     }
 
-/* ---------- New Request button (in the top bar, next to the search box) ---------- */
+/* ---------- New Request button (in the top bar): size and font come from .dash-button ---------- */
 
 .mr-new-button {
     justify-content: center;
-    gap: 0.75rem;
-    width: 11.2rem;
-    height: 3.25rem;
-    padding: 0 1rem;
-    font-size: 1.16rem;
-    font-weight: 500;
     white-space: nowrap;
-    background: linear-gradient(100deg, #143a64 0%, #1a6a82 55%, #22a597 100%);
-    border-radius: 0.7rem;
-    box-shadow: 0 0.4rem 1rem rgba(15, 63, 110, 0.22);
 }
 
     .mr-new-button svg {
-        width: 1.2rem;
-        height: 1.2rem;
         flex: none;
     }
 
-    .mr-new-button:focus-visible {
-        outline: 0.19rem solid rgba(31, 154, 146, 0.5);
-        outline-offset: 0.15rem;
-    }
-
-/* ---------- Stat tiles (three, as in the mockup) ---------- */
-
-/* Self-contained, so the page looks right whichever version of admin.css is installed. */
-.mr-content .mr-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.mr-content .dash-stat-icon svg {
-    width: 2.45rem;
-    height: 2.45rem;
-    flex: none;
-}
-
-.mr-content .dash-stat-icon--peach {
-    color: #e8913a;
-    background: #fde8cf;
-}
-
-.mr-content .dash-stat-icon--green {
-    color: #3f9a68;
-    background: #d9f1e2;
-}
-
-.mr-content .dash-stat-icon--blue {
-    color: #5a7cab;
-    background: #dbe5f4;
-}
-
-.mr-stats .dash-stat {
-    min-height: 8.8rem;
-}
-
-.mr-stats .dash-stat-value {
-    line-height: 1.2;
-    white-space: normal;
-}
+/* ---------- Stat tiles ----------
+   Same card as the Accounts page; the three cards share the full row (dashboard.css).
+   Size, fonts and icon tints are shared (dashboard.css + admin.css). */
 
 /* ---------- Requests panel ---------- */
 
@@ -139,7 +89,7 @@
 
     .mr-tabs button {
         padding: 0.38rem 0.73rem;
-        font-size: 0.95rem;
+        font-size: var(--fs-tab);
         line-height: 1.2;
         white-space: nowrap;
         color: #1c2c44;
@@ -168,7 +118,7 @@
     height: 2.2rem;
     padding: 0 0.7rem;
     font: inherit;
-    font-size: 0.95rem;
+    font-size: var(--fs-sort);
     font-weight: 500;
     color: #fff;
     background: var(--mr-brand);
@@ -208,7 +158,7 @@
 .mr-table {
     min-width: 58rem;
     table-layout: fixed;
-    font-size: 1rem;
+    font-size: var(--fs-table);
     border-bottom: 0.12rem solid #ccd4de;
 }
 
@@ -226,19 +176,20 @@
 }
 
 .mr-table th:nth-child(3) {
-    width: 28%;
+    width: 26%;
 }
 
 .mr-table th:nth-child(4) {
-    width: 21%;
+    width: 19%;
 }
 
 .mr-table th:nth-child(5) {
     width: 13.5%;
 }
 
+/* Wide enough for View plus the Edit and Delete icons on Pending rows. */
 .mr-table th:nth-child(6) {
-    width: 13%;
+    width: 17%;
 }
 
 .mr-table thead th {
@@ -247,7 +198,7 @@
     z-index: 2;
     height: 2.1rem;
     padding: 0 0.8rem;
-    font-size: 0.92rem;
+    font-size: var(--fs-table-head);
     font-weight: 500;
     color: #1c2c44;
     white-space: nowrap;
@@ -256,9 +207,9 @@
 }
 
 .mr-table tbody td {
-    height: 2.95rem;
+    height: var(--row-height);
     padding: 0 0.8rem;
-    font-size: 1rem;
+    font-size: var(--fs-table);
     color: #14243a;
     border-top: 0.12rem solid #ccd4de;
     overflow: hidden;
@@ -283,7 +234,7 @@
 .mr-status {
     display: inline-block;
     padding: 0.15rem 0.8rem;
-    font-size: 0.9rem;
+    font-size: var(--fs-pill);
     font-weight: 500;
     line-height: 1.3;
     color: #fff;
@@ -309,7 +260,7 @@
     gap: 0.55rem;
     padding: 0.2rem 0.3rem;
     font: inherit;
-    font-size: 1rem;
+    font-size: var(--fs-table);
     color: #1c2c44;
     background: transparent;
     border: 0;
@@ -337,10 +288,35 @@
         outline-offset: 0.15rem;
     }
 
+/* Edit / Delete: icon-only buttons next to View (their names are in title and aria-label). */
+.mr-link--icon {
+    margin-left: 0.15rem;
+}
+
+.mr-link--danger svg {
+    color: #b42318;
+}
+
+    .mr-link--danger:hover svg {
+        color: #8a1a12;
+    }
+
+.mr-button--danger {
+    background: #b42318;
+}
+
+    .mr-button--danger:hover:not(:disabled) {
+        background: #8a1a12;
+    }
+
 /* ---------- New Request / View popups ---------- */
 
 .mr-dialog {
     width: 42rem;
+}
+
+.mr-dialog--small {
+    width: 30rem;
 }
 
     .mr-dialog .dash-dialog-card {
@@ -385,6 +361,54 @@
 
 select.mr-input {
     padding-right: 0.4rem;
+}
+
+/* File attachment: a compact .dash-button (label) opens the picker; no box around it,
+   and only the button is clickable. The real input stays focusable but is visually hidden. */
+.mr-file {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.mr-file-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.mr-file-button {
+    flex: none;
+}
+
+.mr-file-input:focus-visible + .mr-file-button {
+    outline: 0.1875rem solid rgba(31, 154, 146, 0.5);
+    outline-offset: 0.1875rem;
+}
+
+.mr-file-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.95rem;
+    color: var(--roka-text-muted);
+}
+
+.mr-file-name.has-file {
+    color: #000;
+}
+
+.mr-file-input[aria-invalid] ~ .mr-file-name {
+    color: var(--roka-danger);
 }
 
 .mr-textarea {

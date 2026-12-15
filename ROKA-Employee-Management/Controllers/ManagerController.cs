@@ -13,11 +13,13 @@ public class ManagerController : Controller
 {
     private readonly RequestService _requests;
     private readonly ReportsService _reports;
+    private readonly AdminMyRequestsService _myRequests;
 
-    public ManagerController(RequestService requests, ReportsService reports)
+    public ManagerController(RequestService requests, ReportsService reports, AdminMyRequestsService myRequests)
     {
         _requests = requests;
         _reports = reports;
+        _myRequests = myRequests;
     }
 
     private int CurrentEmployeeId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -33,6 +35,43 @@ public class ManagerController : Controller
     public async Task<IActionResult> Decide(string requestId, string decision, string? remarks)
     {
         var result = await _requests.ReviewAsync(CurrentEmployeeId, requestId, decision, remarks);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // GET: /Manager/MyRequests (the Manager's own requests: the same page as /Admin/MyRequests)
+    [HttpGet]
+    public async Task<IActionResult> MyRequests()
+    {
+        return View("MyRequests", await _myRequests.BuildManagerPageAsync(CurrentEmployeeId));
+    }
+
+    // POST /Manager/CreateMyRequest ("Submit Request" in the New Request popup, sent by wwwroot/js/myrequests.js)
+    // Same fields as /Admin/CreateMyRequest; the rules are in Services/AdminMyRequestsService.cs and RequestService.cs.
+    [HttpPost, ValidateAntiForgeryToken]
+    [RequestSizeLimit(AttachmentRules.RequestLimitBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = AttachmentRules.RequestLimitBytes)]
+    public async Task<IActionResult> CreateMyRequest(string? type, int? leaveTypeId, DateTime? start, DateTime? end, string? reason,
+                                                     IFormFile? attachment)
+    {
+        var input = new NewRequestInput { LeaveTypeId = leaveTypeId, Start = start, End = end, Reason = reason, Attachment = attachment };
+        var result = await _myRequests.SubmitForManagerAsync(CurrentEmployeeId, type, input);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // POST /Manager/UpdateMyRequest ("Save Changes" in the Edit popup; Pending requests only)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateMyRequest(string? requestId, int? leaveTypeId, DateTime? start, DateTime? end, string? reason)
+    {
+        var input = new NewRequestInput { LeaveTypeId = leaveTypeId, Start = start, End = end, Reason = reason };
+        var result = await _myRequests.EditAsync(CurrentEmployeeId, MyRequestsAudience.Manager, requestId, input);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // POST /Manager/DeleteMyRequest ("Delete" in the Delete popup; Pending requests only)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteMyRequest(string? requestId)
+    {
+        var result = await _myRequests.DeleteAsync(CurrentEmployeeId, MyRequestsAudience.Manager, requestId);
         return StatusCode(result.StatusCode, new { message = result.Message });
     }
 

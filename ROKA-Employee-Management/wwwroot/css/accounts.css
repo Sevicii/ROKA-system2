@@ -14,60 +14,18 @@
     width: 20.8rem;
 }
 
-    .admin-search .dash-search-input {
-        padding: 0 0.6rem 0 3rem;
-        font-size: 1.12rem;
-    }
-
+/* Size and font come from .dash-button (dashboard.css), like every other button. */
 .acct-create-button {
     justify-content: center;
-    gap: 0.75rem;
-    width: 11.9rem;
-    height: 3.25rem;
-    padding: 0 1rem;
-    font-size: 1.16rem;
-    font-weight: 500;
     white-space: nowrap;
-    background: linear-gradient(100deg, #143a64 0%, #1a6a82 55%, #22a597 100%);
-    border-radius: 0.7rem;
-    box-shadow: 0 0.4rem 1rem rgba(15, 63, 110, 0.22);
 }
 
     .acct-create-button svg {
-        width: 1.2rem;
-        height: 1.2rem;
         flex: none;
     }
 
-    .acct-create-button:focus-visible {
-        outline: 0.19rem solid rgba(31, 154, 146, 0.5);
-        outline-offset: 0.15rem;
-    }
-
-/* ---------- Stat tiles ---------- */
-
-/* Self-contained, so the page looks right whichever version of admin.css is installed. */
-.acct-content .dash-stat-icon svg {
-    width: 2.45rem;
-    height: 2.45rem;
-    flex: none;
-}
-
-.acct-content .dash-stat-icon--slate,
-.acct-content .dash-stat-icon--blue {
-    color: #5a7cab;
-    background: #dbe5f4;
-}
-
-.acct-content .dash-stat-icon--teal {
-    color: #2a8a85;
-    background: #d5ede9;
-}
-
-.acct-content .dash-stat-icon--coral {
-    color: #e5705f;
-    background: #fbe1dc;
-}
+/* ---------- Stat tiles ----------
+   The card, its fonts and the icon tints are shared (dashboard.css + admin.css). */
 
 /* ---------- Directory panel ---------- */
 
@@ -109,7 +67,7 @@
     height: 2.55rem;
     padding: 0 1rem 0 3.1rem;
     font: inherit;
-    font-size: 1.05rem;
+    font-size: var(--fs-field);
     color: var(--roka-text);
     text-overflow: ellipsis;
     background: rgba(255, 255, 255, 0.55);
@@ -157,7 +115,7 @@
 
     .acct-tabs button {
         padding: 0.34rem 0.85rem;
-        font-size: 0.95rem;
+        font-size: var(--fs-tab);
         line-height: 1.2;
         white-space: nowrap;
         color: #1c2c44;
@@ -187,7 +145,7 @@
     height: 2.35rem;
     padding: 0 0.8rem;
     font: inherit;
-    font-size: 0.92rem;
+    font-size: var(--fs-sort);
     color: #4a5e78;
     background: rgba(255, 255, 255, 0.55);
     border: 0.1rem solid #b8c6d6;
@@ -224,9 +182,9 @@
 }
 
 .acct-table {
-    min-width: 62rem;
+    min-width: 60rem;   /* fits beside the vertical scrollbar of the scroll box */
     table-layout: fixed;
-    font-size: 1rem;
+    font-size: var(--fs-table);
     border-bottom: 0.12rem solid #ccd4de;
 }
 
@@ -236,19 +194,19 @@
 }
 
 .acct-table th:nth-child(1) {
-    width: 16.3%;
+    width: 19%;
 }
 
 .acct-table th:nth-child(2) {
-    width: 9.7%;
+    width: 10.5%;
 }
 
 .acct-table th:nth-child(3) {
-    width: 31.1%;
+    width: 15%;
 }
 
 .acct-table th:nth-child(4) {
-    width: 11.1%;
+    width: 9.5%;
 }
 
 .acct-table th:nth-child(5) {
@@ -256,7 +214,7 @@
 }
 
 .acct-table th:nth-child(6) {
-    width: 21.3%;
+    width: 35.5%;   /* View, Edit, Reset password and the switch on one line */
 }
 
 .acct-table thead th {
@@ -265,7 +223,7 @@
     z-index: 2;
     height: 2.5rem;
     padding: 0 0.6rem;
-    font-size: 1rem;
+    font-size: var(--fs-table-head);
     font-weight: 500;
     color: #1c2c44;
     white-space: nowrap;
@@ -274,9 +232,9 @@
 }
 
 .acct-table tbody td {
-    height: 4.27rem;
+    height: var(--row-height);
     padding: 0 0.6rem;
-    font-size: 1.03rem;
+    font-size: var(--fs-table);
     color: #14243a;
     border-top: 0.12rem solid #ccd4de;
     overflow: hidden;
@@ -318,7 +276,7 @@
 .acct-status {
     display: inline-block;
     padding: 0.2rem 0.8rem;
-    font-size: 0.9rem;
+    font-size: var(--fs-pill);
     font-weight: 500;
     line-height: 1.3;
     border-radius: 999px;
@@ -338,16 +296,16 @@
 .acct-actions {
     display: flex;
     align-items: center;
-    gap: 1.25rem;   /* room for View, Edit, Reset password and the switch */
+    gap: 0.6rem;
 }
 
 .acct-link {
     display: inline-flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.4rem;
     padding: 0.2rem 0;
     font: inherit;
-    font-size: 1rem;
+    font-size: var(--fs-table);
     color: #1c2c44;
     background: transparent;
     border: 0;
@@ -557,11 +515,6 @@ select.acct-input {
 }
 
 @media (max-width: 860px) {
-    .acct-create-button {
-        width: auto;
-        padding: 0 1.2rem;
-    }
-
     .admin-search {
         width: 100%;
     }
@@ -579,4 +532,12 @@ select.acct-input {
     .acct-search {
         width: 100%;
     }
+}
+
+/* Department & Manager may take two lines (rows are tall enough) so the Action column
+   keeps the room it needs instead of overflowing. */
+.acct-table tbody td:nth-child(3) {
+    white-space: normal;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
 }

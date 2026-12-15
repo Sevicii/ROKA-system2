@@ -12,11 +12,43 @@
 @Html.AntiForgeryToken()
 <main class="dash-content portal-content manager-content">
     @if (!Model.CanReview) { <p class="portal-notice">You are marked unavailable for review. Requests are shown read-only.</p> }
-    <section class="portal-cards @(dashboard ? "portal-cards-four" : "manager-cards")" aria-label="Team summary">
-        <article class="portal-card tone-1"><div class="portal-card-label"><img src="~/images/icons/clock.svg" alt="" />@(dashboard ? "Pending Approvals" : "Pending " + Model.Type + " Requests")</div><strong>@Model.Records.Count(r => r.Status == RequestStatus.Pending) @(dashboard ? "" : "Requests")</strong><small>Awaiting review</small></article>
-        <article class="portal-card tone-0"><div class="portal-card-label"><img src="~/images/icons/calendar.svg" alt="" />@(dashboard ? "On Leave Today" : "Approved This Month")</div><strong>@(dashboard ? Model.OnLeaveToday.ToString() : Model.Type == RequestTypes.Leave ? approved.Count + " Requests" : approved.Sum(r => (r.RequestedMinutes ?? 0) / 60m).ToString("0.##") + " hrs")</strong><small>@(dashboard ? "Team members" : "Completed reviews")</small></article>
-        <article class="portal-card tone-2"><div class="portal-card-label"><img src="~/images/icons/Overtime_Requests.svg" alt="" />@(dashboard ? "Team Overtime (Mo)" : Model.Type == RequestTypes.Leave ? "Team On Leave Today" : "Team " + Model.Type + " (Mo)")</div><strong>@(dashboard ? Model.OvertimeThisMonth.ToString("0.##") + " hrs" : Model.Type == RequestTypes.Leave ? Model.OnLeaveToday + " Members" : month.Sum(r => (r.RequestedMinutes ?? 0) / 60m).ToString("0.##") + " hrs")</strong><small>@(Model.Type == RequestTypes.Leave ? "Out of office" : "Current month total")</small></article>
-        @if (dashboard) { <article class="portal-card tone-3"><div class="portal-card-label"><img src="~/images/icons/warning_triangle.svg" alt="" />Pending Undertime (Mo)</div><strong>@month.Count(r => r.RequestType == RequestTypes.Undertime && r.Status == RequestStatus.Pending)</strong><small>Awaiting review</small></article> }
+    @* Same card as every other page (.dash-stat); 4 cards on the dashboard, 3 on a request-type page, always full width. *@
+    <section class="dash-stats manager-stats" aria-label="Team summary">
+        <article class="dash-stat dash-stat--amber">
+            <span class="dash-stat-icon dash-stat-icon--amber"><img src="~/images/icons/clock.svg" alt="" aria-hidden="true" /></span>
+            <div>
+                <p class="dash-stat-label">@(dashboard ? "Pending Approvals" : "Pending " + Model.Type + " Requests")</p>
+                <p class="dash-stat-value">@Model.Records.Count(r => r.Status == RequestStatus.Pending) @(dashboard ? "" : "Requests")</p>
+                <p class="dash-stat-note">Awaiting review</p>
+            </div>
+        </article>
+        <article class="dash-stat dash-stat--teal">
+            <span class="dash-stat-icon dash-stat-icon--teal"><img src="~/images/icons/calendar.svg" alt="" aria-hidden="true" /></span>
+            <div>
+                <p class="dash-stat-label">@(dashboard ? "On Leave Today" : "Approved This Month")</p>
+                <p class="dash-stat-value">@(dashboard ? Model.OnLeaveToday.ToString() : Model.Type == RequestTypes.Leave ? approved.Count + " Requests" : approved.Sum(r => (r.RequestedMinutes ?? 0) / 60m).ToString("0.##") + " hrs")</p>
+                <p class="dash-stat-note">@(dashboard ? "Team members" : "Completed reviews")</p>
+            </div>
+        </article>
+        <article class="dash-stat dash-stat--navy">
+            <span class="dash-stat-icon dash-stat-icon--slate"><img src="~/images/icons/Overtime_Requests.svg" alt="" aria-hidden="true" /></span>
+            <div>
+                <p class="dash-stat-label">@(dashboard ? "Team Overtime (Mo)" : Model.Type == RequestTypes.Leave ? "Team On Leave Today" : "Team " + Model.Type + " (Mo)")</p>
+                <p class="dash-stat-value">@(dashboard ? Model.OvertimeThisMonth.ToString("0.##") + " hrs" : Model.Type == RequestTypes.Leave ? Model.OnLeaveToday + " Members" : month.Sum(r => (r.RequestedMinutes ?? 0) / 60m).ToString("0.##") + " hrs")</p>
+                <p class="dash-stat-note">@(Model.Type == RequestTypes.Leave ? "Out of office" : "Current month total")</p>
+            </div>
+        </article>
+        @if (dashboard)
+        {
+            <article class="dash-stat dash-stat--gray">
+                <span class="dash-stat-icon dash-stat-icon--gray"><img src="~/images/icons/warning_triangle.svg" alt="" aria-hidden="true" /></span>
+                <div>
+                    <p class="dash-stat-label">Pending Undertime (Mo)</p>
+                    <p class="dash-stat-value">@month.Count(r => r.RequestType == RequestTypes.Undertime && r.Status == RequestStatus.Pending)</p>
+                    <p class="dash-stat-note">Awaiting review</p>
+                </div>
+            </article>
+        }
     </section>
     @if (dashboard)
     {
@@ -39,12 +71,12 @@
             @foreach (var r in rows)
             {
                 var key = RequestKeys.Format(r.RequestType, r.RequestId);
-                var date = r.RequestType == RequestTypes.Leave ? $"{r.StartAt:MMM d, yyyy} – {r.EndAt:MMM d, yyyy} · {r.RequestedDays} days" : $"{r.StartAt:MMM d, yyyy HH:mm} – {r.EndAt:MMM d, yyyy HH:mm} · {(r.RequestedMinutes ?? 0) / 60m:0.#} hrs ({r.RequestedMinutes} mins)";
+                var date = r.RequestType == RequestTypes.Leave ? $"{r.StartAt:MMM d, yyyy} – {r.EndAt:MMM d, yyyy} · {r.RequestedDays} days" : ROKA_Employee_Management.Services.RequestService.DescribeTimeSpan(r.StartAt, r.EndAt, r.RequestedMinutes);
                 <tr data-request-id="@key" data-type="@r.RequestType" data-employee="@r.RequesterName" data-date="@date" data-reason="@r.Reason" data-status="@r.Status" data-remarks="@r.ReviewRemarks" data-sort="@r.SubmittedAt.Ticks"
                     data-attachment-url="@((r.HasAttachment ? r.RequestId : (int?)null) is int attId ? Url.Action("Leave", "Attachments", new { id = attId }) : null)">
                     <td><span class="employee-cell"><img src="~/images/icons/default_profile.png" alt="" />@r.RequesterName</span></td>
                     @if (dashboard || Model.Type == RequestTypes.Leave) { <td>@(dashboard ? r.RequestType : r.LeaveTypeName)</td> }
-                    <td>@date</td><td class="dash-cell-reason">@r.Reason</td><td><span class="dash-status dash-status--@r.Status.ToString().ToLowerInvariant()">@r.Status</span></td>
+                    <td>@date</td><td class="dash-cell-reason" title="@r.Reason">@r.Reason</td><td><span class="dash-status dash-status--@r.Status.ToString().ToLowerInvariant()">@r.Status</span></td>
                     <td><div class="dash-actions"><button type="button" class="review-action review-view" data-review="view" aria-label="View @key"><img src="~/images/icons/View_request.svg" alt="" /></button>
                     @if (r.Status == RequestStatus.Pending && Model.CanReview) { <button type="button" class="review-action review-approve" data-review="approve" aria-label="Approve @key">✓</button><button type="button" class="review-action review-reject" data-review="reject" aria-label="Reject @key">×</button> }
                     </div></td>
@@ -58,8 +90,7 @@
 <dialog id="review-dialog" class="dash-dialog" aria-labelledby="review-title">
     <form id="review-form" class="dash-dialog-card">
         <header class="dash-dialog-head"><h2 id="review-title" class="dash-dialog-title">Request details</h2><button type="button" class="dash-dialog-close" data-review-close aria-label="Close">×</button></header>
-        <p id="review-summary" class="dash-dialog-summary"></p>
-        <dl id="review-details" class="dash-details"><div><dt>Request ID</dt><dd id="review-id"></dd></div><div><dt>Status</dt><dd id="review-status"></dd></div><div class="dash-details-wide"><dt>Dates &amp; Duration</dt><dd id="review-dates"></dd></div><div class="dash-details-wide"><dt>Reason</dt><dd id="review-reason"></dd></div><div class="dash-details-wide"><dt>Review remarks</dt><dd id="review-remarks"></dd></div><div class="dash-details-wide" data-attachment-slot hidden><dt>Attachment</dt><dd><a href="#" data-attachment-link data-testid="review-attachment">Download attachment</a></dd></div></dl>
+        <dl id="review-details" class="dash-details"><div><dt>Request ID</dt><dd id="review-id"></dd></div><div><dt>Status</dt><dd id="review-status"></dd></div><div class="dash-details-wide"><dt>Employee</dt><dd id="review-employee"></dd></div><div class="dash-details-wide"><dt>Dates &amp; Duration</dt><dd id="review-dates"></dd></div><div class="dash-details-wide"><dt>Reason</dt><dd id="review-reason"></dd></div><div class="dash-details-wide"><dt>Review remarks</dt><dd id="review-remarks"></dd></div><div class="dash-details-wide" data-attachment-slot hidden><dt>Attachment</dt><dd><a href="#" class="dash-button dash-button--sm" data-attachment-link data-testid="review-attachment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg> Download attachment</a></dd></div></dl>
         <div id="rejection-field" hidden><label class="dash-label" for="rejection-reason">Rejection reason *</label><textarea id="rejection-reason" class="dash-textarea" maxlength="1000" rows="4" placeholder="Enter a reason..." aria-describedby="rejection-help review-error"></textarea><small id="rejection-help" class="field-hint">Required. Whitespace-only reasons are not accepted.</small></div>
         <p id="review-error" class="dash-field-error" role="alert" hidden></p>
         <footer class="dash-dialog-actions"><button type="button" class="dash-button dash-button--ghost" data-review-close>Cancel</button><button id="review-submit" type="submit" class="dash-button">Confirm</button></footer>

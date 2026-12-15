@@ -27,6 +27,19 @@
         });
     }
 
+    // Breakdown card: the selector shows one grouping (department / leave type / month) at a time.
+    // The server already rendered the right one (?by=...); this only switches without a reload.
+    const breakdown = byId('rp-breakdown-select');
+    if (breakdown) {
+        const views = [...document.querySelectorAll('.rp-breakdown-view')];
+        breakdown.addEventListener('change', () => {
+            views.forEach(view => { view.hidden = view.dataset.breakdown !== breakdown.value; });
+            const url = new URL(window.location.href);
+            url.searchParams.set('by', breakdown.value);
+            history.replaceState(null, '', url);
+        });
+    }
+
     const from = byId('rp-from');
     const to = byId('rp-to');
     if (from && to) {

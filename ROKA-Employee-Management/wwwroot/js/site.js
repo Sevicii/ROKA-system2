@@ -48,12 +48,19 @@
     document.querySelectorAll('input[type="file"][data-attachment-input]').forEach(input => {
         const note = input.getAttribute('aria-describedby') ? document.getElementById(input.getAttribute('aria-describedby')) : null;
         const defaultNote = note?.textContent ?? '';
+        // Custom file pickers hide the native box, so the chosen file's name is shown next to the button.
+        const nameLabel = input.parentElement?.querySelector('[data-attachment-name]');
+        const defaultName = nameLabel?.textContent ?? '';
 
         // A form reset empties the file box but keeps the custom error, so clear it as well.
         input.form?.addEventListener('reset', () => setTimeout(() => input.dispatchEvent(new Event('change')), 0));
 
         input.addEventListener('change', () => {
             const file = input.files?.[0];
+            if (nameLabel) {
+                nameLabel.textContent = file ? file.name : defaultName;
+                nameLabel.classList.toggle('has-file', !!file);
+            }
             let problem = '';
             if (file && !allowed.test(file.name)) problem = 'Attach a PDF, JPG or PNG file.';
             else if (file && file.size === 0) problem = 'The attached file is empty.';

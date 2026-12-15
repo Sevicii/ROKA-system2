@@ -13,7 +13,7 @@ One NUnit test per documented test case in test plan TP-001:
 Traits (Test Explorer > Group by Traits): feature (F-01…), feature name, requirement IDs (FR-01…), testing technique.
 
 ## Layout
-- `Pages/` – page objects (all browser interaction: locators, filling forms, reading tables, the Edit / Delete pop-ups in `RequestDialogs`).
+- `Pages/` – page objects (all browser interaction: locators, filling forms, reading tables, `MyRequestsPage` drives the shared My Requests page: New Request / Edit / Delete pop-ups).
 - `Tests/` – test logic and assertions only, step comments follow each test procedure.
 - `Infrastructure/` – base class (browser/context per test, login as E-001, screenshot + trace on failure),
   test settings, and `TestDatabase` (creates the Section 4.4 test data and reads stored records for verification).

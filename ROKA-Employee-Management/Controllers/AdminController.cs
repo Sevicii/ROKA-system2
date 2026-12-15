@@ -250,6 +250,23 @@ public class AdminController : Controller
         return StatusCode(result.StatusCode, new { message = result.Message });
     }
 
+    // POST /Admin/UpdateMyRequest ("Save Changes" in the Edit popup; Pending requests only)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateMyRequest(string? requestId, int? leaveTypeId, DateTime? start, DateTime? end, string? reason)
+    {
+        var input = new NewRequestInput { LeaveTypeId = leaveTypeId, Start = start, End = end, Reason = reason };
+        var result = await _myRequests.EditAsync(CurrentEmployeeId, MyRequestsAudience.Admin, requestId, input);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
+    // POST /Admin/DeleteMyRequest ("Delete" in the Delete popup; Pending requests only)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteMyRequest(string? requestId)
+    {
+        var result = await _myRequests.DeleteAsync(CurrentEmployeeId, MyRequestsAudience.Admin, requestId);
+        return StatusCode(result.StatusCode, new { message = result.Message });
+    }
+
     // ------------------------------------------------------------------
     // Audit Log (read only: the log is append-only, there is nothing to save here)
     // ------------------------------------------------------------------

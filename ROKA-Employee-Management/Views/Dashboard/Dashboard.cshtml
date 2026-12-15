@@ -97,7 +97,8 @@
              data-delete-url="@Url.Action("Delete", "Requests")">
         <div class="dash-panel-head">
             <h2 id="dash-recent-title" class="dash-panel-title">Recent Requests</h2>
-            <a id="dash-new-request" class="dash-button" data-testid="dash-new-request" asp-controller="Requests" asp-action="Leave">
+            @* Opens My Requests with its New Request popup already open (myrequests.js reads #new). *@
+            <a id="dash-new-request" class="dash-button" data-testid="dash-new-request" href="@(Url.Action("MyRequests", "Requests"))#new">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
                 </svg>
@@ -161,7 +162,7 @@
                             <td>@r.RequestId</td>
                             <td>@r.Type</td>
                             <td>@r.DateAndDuration</td>
-                            <td class="dash-cell-reason">@r.Reason</td>
+                            <td class="dash-cell-reason" title="@r.Reason">@r.Reason</td>
                             <td><span class="@StatusClass(r.Status)">@r.Status</span></td>
                             <td class="dash-col-action">
                                 @* Only a Pending request can be edited or deleted by its requester. *@

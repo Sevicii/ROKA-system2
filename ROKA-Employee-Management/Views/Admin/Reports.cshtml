@@ -18,6 +18,11 @@
     string Money(decimal v) => "₱" + v.ToString("N2", c);
     var f = Model.Filter;
     var exportUrl = Url.Action("ReportsExport", "Admin", new { from = f.FromText, to = f.ToText, department = f.Department, type = f.Type, status = f.Status });
+
+    // Breakdown grouping shown in the single Breakdown card (?by=department|type|month).
+    var breakdowns = new[] { ("department", "By Department"), ("type", "By Leave Type"), ("month", "By Month") };
+    var requestedBreakdown = Context.Request.Query["by"].ToString();
+    var breakdown = breakdowns.Any(b => b.Item1 == requestedBreakdown) ? requestedBreakdown : "department";
 }
 
 @section Styles {
@@ -113,19 +118,29 @@
         </article>
     </section>
 
-    <!-- ========== Breakdowns ========== -->
-    <div class="rp-groups">
-        @foreach (var (title, id, groups, empty) in new[]
+    <!-- ========== Breakdown (one card; the selector picks the grouping) ========== -->
+    <section id="rp-breakdown" class="dash-panel rp-group" data-testid="rp-breakdown" aria-labelledby="rp-breakdown-title">
+        <div class="dash-panel-head">
+            <h2 id="rp-breakdown-title" class="dash-panel-title">Breakdown</h2>
+            @* form="rp-filters": Apply keeps the chosen grouping (the server ignores this key). *@
+            <select id="rp-breakdown-select" class="rp-input rp-breakdown-select" name="by" form="rp-filters"
+                    aria-label="Group the breakdown" data-testid="rp-breakdown-select">
+                @foreach (var (key, label) in breakdowns)
+                {
+                    <option value="@key" selected="@(key == breakdown)">@label</option>
+                }
+            </select>
+        </div>
+        @foreach (var (key, title, groups, empty) in new[]
         {
-            ("By Department", "rp-by-department", Model.ByDepartment, "No requests in this period."),
-            ("By Leave Type", "rp-by-type", Model.ByLeaveType, "No leave requests in this period."),
-            ("By Month", "rp-by-month", Model.ByMonth, "No requests in this period.")
+            ("department", "By Department", Model.ByDepartment, "No requests in this period."),
+            ("type", "By Leave Type", Model.ByLeaveType, "No leave requests in this period."),
+            ("month", "By Month", Model.ByMonth, "No requests in this period.")
         })
         {
-            <section id="@id" class="dash-panel rp-group" data-testid="@id" aria-labelledby="@id-title">
-                <h2 id="@id-title" class="dash-panel-title">@title</h2>
+            <div id="rp-by-@key" class="rp-breakdown-view" data-breakdown="@key" data-testid="rp-by-@key" hidden="@(key != breakdown)">
                 <div class="dash-table-scroll">
-                    <table class="dash-table rp-table">
+                    <table class="dash-table rp-table" aria-label="@title">
                         <thead>
                             <tr>
                                 <th scope="col">@title.Substring(3)</th>
@@ -160,9 +175,9 @@
                         </tbody>
                     </table>
                 </div>
-            </section>
+            </div>
         }
-    </div>
+    </section>
 
     <!-- ========== Requests ========== -->
     <section id="rp-requests" class="dash-panel rp-requests" data-testid="rp-requests" aria-labelledby="rp-requests-title">

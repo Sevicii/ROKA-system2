@@ -13,70 +13,21 @@
 
 .admin-search .dash-search-input {
     padding: 0 0.6rem 0 3.1rem;
-    font-size: 1.05rem;
 }
 
-/* ---------- Assign Fallback button (in the top bar, next to the search box) ---------- */
+/* ---------- Assign Fallback button (in the top bar): size and font come from .dash-button ---------- */
 
 .cv-assign-button {
     justify-content: center;
-    gap: 0.75rem;
-    width: 11.9rem;
-    height: 3.25rem;
-    padding: 0 1rem;
-    font-size: 1.16rem;
-    font-weight: 500;
     white-space: nowrap;
-    background: linear-gradient(100deg, #143a64 0%, #1a6a82 55%, #22a597 100%);
-    border-radius: 0.7rem;
-    box-shadow: 0 0.4rem 1rem rgba(15, 63, 110, 0.22);
 }
 
     .cv-assign-button svg {
-        width: 1.2rem;
-        height: 1.2rem;
         flex: none;
     }
 
-    .cv-assign-button:focus-visible {
-        outline: 0.19rem solid rgba(31, 154, 146, 0.5);
-        outline-offset: 0.15rem;
-    }
-
-/* ---------- Stat tiles ---------- */
-
-/* Self-contained, so the page looks right whichever version of admin.css is installed. */
-.cv-content .dash-stat-icon svg {
-    width: 2.45rem;
-    height: 2.45rem;
-    flex: none;
-}
-
-.cv-content .dash-stat-icon--slate,
-.cv-content .dash-stat-icon--blue {
-    color: #5a7cab;
-    background: #dbe5f4;
-}
-
-.cv-content .dash-stat-icon--teal {
-    color: #2a8a85;
-    background: #d5ede9;
-}
-
-.cv-content .dash-stat-icon--coral {
-    color: #e5705f;
-    background: #fbe1dc;
-}
-
-/* The notes may wrap onto two lines ("Each department acts as a team"). */
-.cv-stats .dash-stat {
-    min-height: 9.6rem;
-}
-
-.cv-stats .dash-stat-value {
-    line-height: 1.2;
-    white-space: normal;
-}
+/* ---------- Stat tiles ----------
+   Same card as the Accounts page: size, fonts and icon tints are shared (dashboard.css + admin.css). */
 
 /* ---------- Policy panel ---------- */
 
@@ -116,7 +67,7 @@
     height: 2.65rem;
     padding: 0 1rem 0 3.1rem;
     font: inherit;
-    font-size: 1.1rem;
+    font-size: var(--fs-field);
     color: var(--roka-text);
     text-overflow: ellipsis;
     background: rgba(255, 255, 255, 0.55);
@@ -164,7 +115,7 @@
 
     .cv-tabs button {
         padding: 0.34rem 0.85rem;
-        font-size: 0.95rem;
+        font-size: var(--fs-tab);
         line-height: 1.2;
         white-space: nowrap;
         color: #1c2c44;
@@ -194,7 +145,7 @@
     height: 2.2rem;
     padding: 0 0.8rem;
     font: inherit;
-    font-size: 0.95rem;
+    font-size: var(--fs-sort);
     font-weight: 500;
     color: #fff;
     background: linear-gradient(110deg, #143a64 0%, #1a6a82 60%, #1f8f8f 100%);
@@ -234,7 +185,7 @@
 .cv-table {
     min-width: 62rem;
     table-layout: fixed;
-    font-size: 1rem;
+    font-size: var(--fs-table);
     border-bottom: 0.12rem solid #ccd4de;
 }
 
@@ -273,7 +224,7 @@
     z-index: 2;
     height: 2.9rem;
     padding: 0 0.8rem;
-    font-size: 0.95rem;
+    font-size: var(--fs-table-head);
     font-weight: 500;
     color: #1c2c44;
     white-space: nowrap;
@@ -282,9 +233,9 @@
 }
 
 .cv-table tbody td {
-    height: 3.6rem;
+    height: var(--row-height);
     padding: 0 0.8rem;
-    font-size: 1.05rem;
+    font-size: var(--fs-table);
     color: #14243a;
     border-top: 0.12rem solid #ccd4de;
     overflow: hidden;
@@ -310,7 +261,7 @@
     display: inline-block;
     max-width: 100%;
     padding: 0.2rem 0.8rem;
-    font-size: 0.95rem;
+    font-size: var(--fs-pill);
     font-weight: 400;
     line-height: 1.3;
     overflow: hidden;
@@ -375,7 +326,7 @@
     gap: 0.55rem;
     padding: 0.2rem 0.3rem;
     font: inherit;
-    font-size: 1.03rem;
+    font-size: var(--fs-table);
     color: #1c2c44;
     background: transparent;
     border: 0;
@@ -408,7 +359,7 @@
     gap: 0.5rem;
     height: 2.6rem;
     padding: 0 1.15rem;
-    font-size: 1.03rem;
+    font-size: var(--fs-table);
     font-weight: 500;
     white-space: nowrap;
     background: linear-gradient(100deg, #143a64 0%, #1a6a82 55%, #22a597 100%);

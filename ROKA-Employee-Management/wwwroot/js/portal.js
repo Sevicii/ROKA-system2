@@ -29,38 +29,9 @@
             return ascending ? delta : -delta;
         }).forEach(row => body.append(row));
     });
-    const requestForm = byId('new-request-form');
-    function calculate() {
-        const leave = requestForm.dataset.kind === 'Leave';
-        const a = byId('Input_Start').value, b = byId('Input_End').value;
-        const duration = byId('calculated-duration');
-        const allowance = byId('calculated-allowance');
-        if (allowance) allowance.textContent = '—';
-        if (!a || !b) { duration.textContent = 'Select dates to calculate duration.'; return; }
-        // datetime-local represents wall-clock time. UTC parsing avoids DST changing minute totals.
-        const start = Date.parse(leave ? a + 'T00:00:00Z' : a + 'Z');
-        const end = Date.parse(leave ? b + 'T00:00:00Z' : b + 'Z');
-        if (!Number.isFinite(start) || !Number.isFinite(end) || end < start || (!leave && end === start)) {
-            duration.textContent = 'Enter a valid start and end range.'; return;
-        }
-        const minutes = Math.round((end - start) / 60000);
-        const days = Math.round(minutes / 1440) + 1;
-        duration.textContent = leave ? `Calculated Duration: ${days} ${days === 1 ? 'Day' : 'Days'}` : `Calculated Duration: ${Math.floor(minutes / 60)} hrs ${minutes % 60} mins (${minutes} mins)`;
-        if (allowance) allowance.textContent = new Intl.NumberFormat('en-PH', {style:'currency',currency:'PHP'}).format(days * Number(requestForm.dataset.wage));
-    }
-    if (requestForm) {
-        requestForm.addEventListener('input', calculate);
-        requestForm.addEventListener('reset', () => setTimeout(calculate, 0));
-        requestForm.addEventListener('submit', event => {
-            const reason = byId('Input_Reason');
-            reason.setCustomValidity(reason.value.trim() ? '' : 'Enter a reason.');
-            if (!requestForm.reportValidity()) event.preventDefault();
-        });
-        byId('Input_Reason').addEventListener('input', event => event.target.setCustomValidity(''));
-        calculate();
-    }
+    // The bell panel for Employee / Manager pages. On the Admin layout (Request History) admin.js adds its own.
     const notificationButton = byId('dash-notification-button');
-    if (notificationButton) {
+    if (notificationButton && !document.querySelector('.dash-shell--admin')) {
         const panel = document.createElement('div'); panel.className = 'portal-notifications'; panel.hidden = true; panel.id = 'portal-notifications';
         panel.textContent = 'Check Request History for your latest request status and reviewer remarks.';
         notificationButton.parentElement.append(panel); notificationButton.setAttribute('aria-expanded','false'); notificationButton.setAttribute('aria-controls',panel.id);
@@ -84,11 +55,10 @@
         currentRow = button.closest('tr'); const r = currentRow.dataset;
         decision = button.dataset.review === 'approve' ? 'Approved' : button.dataset.review === 'reject' ? 'Rejected' : '';
         byId('review-title').textContent = decision ? `${decision === 'Approved' ? 'Approve' : 'Reject'} ${r.type.toLowerCase()} request` : 'Request details';
-        byId('review-summary').textContent = `${r.employee} · ${r.reason}`;
+        byId('review-employee').textContent = r.employee;
         byId('review-id').textContent = r.requestId; byId('review-status').textContent = r.status;
         byId('review-dates').textContent = r.date; byId('review-reason').textContent = r.reason;
         byId('review-remarks').textContent = r.remarks || 'No review remarks yet.';
-        byId('review-details').hidden = decision === 'Rejected';
         byId('rejection-field').hidden = decision !== 'Rejected'; reason.value = '';
         submit.hidden = !decision; submit.textContent = decision === 'Rejected' ? 'Reject request' : 'Approve request';
         submit.classList.toggle('dash-button--danger',decision === 'Rejected');

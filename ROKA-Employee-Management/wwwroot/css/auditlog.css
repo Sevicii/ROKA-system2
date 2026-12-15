@@ -24,75 +24,21 @@
 
     .admin-search .dash-search-input {
         padding: 0 0.6rem 0 3.1rem;
-        font-size: 1.05rem;
     }
 
-/* ---------- Export CSV button (in the top bar, next to the search box) ---------- */
+/* ---------- Export CSV button (in the top bar): size and font come from .dash-button ---------- */
 
 .al-export-button {
     justify-content: center;
-    gap: 0.65rem;
-    width: 10.4rem;
-    height: 3.25rem;
-    padding: 0 1rem;
-    font-size: 1.16rem;
-    font-weight: 500;
-    text-decoration: none;
     white-space: nowrap;
-    background: linear-gradient(100deg, #143a64 0%, #1a6a82 55%, #22a597 100%);
-    border-radius: 0.7rem;
-    box-shadow: 0 0.4rem 1rem rgba(15, 63, 110, 0.22);
 }
 
     .al-export-button svg {
-        width: 1.25rem;
-        height: 1.25rem;
         flex: none;
     }
 
-    .al-export-button:focus-visible {
-        outline: 0.19rem solid rgba(31, 154, 146, 0.5);
-        outline-offset: 0.15rem;
-    }
-
-/* ---------- Stat tiles (four) ---------- */
-
-/* Self-contained, so the page looks right whichever version of admin.css is installed. */
-.al-content .al-stats {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.al-content .dash-stat-icon svg {
-    width: 2.45rem;
-    height: 2.45rem;
-    flex: none;
-}
-
-.al-content .dash-stat-icon--blue {
-    color: #5a7cab;
-    background: #dbe5f4;
-}
-
-.al-content .dash-stat-icon--teal {
-    color: #2a8a85;
-    background: #d5ede9;
-}
-
-/* The notes are a little larger than on the other pages and wrap onto two lines
-   ("Append-only audit records"), as in the mockup. */
-.al-stats .dash-stat {
-    min-height: 10.3rem;
-}
-
-.al-stats .dash-stat-note {
-    font-size: 1.08rem;
-    line-height: 1.25;
-}
-
-.al-stats .dash-stat-value {
-    line-height: 1.2;
-    white-space: normal;
-}
+/* ---------- Stat tiles ----------
+   Same card as the Accounts page: size, fonts and icon tints are shared (dashboard.css + admin.css). */
 
 /* ---------- Activity panel ---------- */
 
@@ -134,7 +80,7 @@
     height: 2.75rem;
     padding: 0 1rem 0 3.1rem;
     font: inherit;
-    font-size: 1.1rem;
+    font-size: var(--fs-field);
     color: var(--roka-text);
     text-overflow: ellipsis;
     background: #fff;
@@ -178,7 +124,7 @@
 
     .al-tabs button {
         padding: 0.38rem 0.9rem;
-        font-size: 0.98rem;
+        font-size: var(--fs-tab);
         line-height: 1.2;
         white-space: nowrap;
         color: #1c2c44;
@@ -206,7 +152,7 @@
     height: 2.2rem;
     padding: 0 0.75rem;
     font: inherit;
-    font-size: 0.98rem;
+    font-size: var(--fs-sort);
     font-weight: 500;
     color: #fff;
     background: var(--al-brand);
@@ -246,7 +192,7 @@
 .al-table {
     min-width: 62rem;
     table-layout: fixed;
-    font-size: 1.05rem;
+    font-size: var(--fs-table);
     border-bottom: 0.12rem solid #ccd4de;
 }
 
@@ -276,7 +222,7 @@
         z-index: 2;
         height: 2.9rem;
         padding: 0 0.85rem;
-        font-size: 1.05rem;
+        font-size: var(--fs-table-head);
         font-weight: 500;
         color: #1c2c44;
         white-space: nowrap;
@@ -285,9 +231,9 @@
     }
 
     .al-table tbody td {
-        height: 4rem;
+        height: var(--row-height);
         padding: 0 0.85rem;
-        font-size: 1.1rem;
+        font-size: var(--fs-table);
         color: #14243a;
         border-top: 0.12rem solid #ccd4de;
         overflow: hidden;
@@ -347,7 +293,7 @@
     height: 2.3rem;
     padding: 0 0.8rem;
     font: inherit;
-    font-size: 1.05rem;
+    font-size: var(--fs-table);
     color: #1c2c44;
     background: #fff;
     border: 0.1rem solid #c4d0de;

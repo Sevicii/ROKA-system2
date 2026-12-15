@@ -116,11 +116,7 @@ public class ReviewQueueItem
             return $"{r.StartAt.ToString("MMM d", C)} – {r.EndAt.ToString("MMM d", C)} · {days}";
         }
 
-        var hours = r.RequestedHours.ToString("0.##", C);
-        var length = $"{hours} {(r.RequestedHours == 1 ? "hr" : "hrs")}";
-        if (r.StartAt.Date == r.EndAt.Date)
-            return $"{r.StartAt.ToString("MMM d", C)} · {r.StartAt.ToString("HH:mm", C)}–{r.EndAt.ToString("HH:mm", C)} ({length})";
-        return $"{r.StartAt.ToString("MMM d HH:mm", C)} – {r.EndAt.ToString("MMM d HH:mm", C)} ({length})";
+        return Services.RequestService.DescribeTimeSpan(r.StartAt, r.EndAt, r.RequestedMinutes);
     }
 }
 

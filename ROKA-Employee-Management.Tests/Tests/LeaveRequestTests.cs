@@ -6,7 +6,8 @@ namespace ROKA_Employee_Management.Tests.Tests;
 
 /// <summary>
 /// Feature F-01 Leave Request — test cases TC-01 to TC-08 of test plan TP-001 (Section 7.1 / 8).
-/// Each test follows the numbered procedure of its test case.
+/// Each test follows the numbered procedure of its test case. Requests are filed on My Requests
+/// (New Request popup); the stored records are checked in the database.
 /// </summary>
 [TestFixture]
 [Category("F-01")]
@@ -15,13 +16,19 @@ public class LeaveRequestTests : EmployeeTestBase
 {
     private const string VacationLeave = TestSettings.LeaveType;
 
-    private async Task<LeaveRequestPage> OpenLeaveFormAsync()
-    {
-        // Step 1: Open the leave request form (My Requests > New request > Leave).
-        var leavePage = await new SideNavigation(Page).OpenLeaveRequestsAsync();
-        await Expect(leavePage.Form).ToBeVisibleAsync();
-        return leavePage;
-    }
+    private async Task<MyRequestsPage> OpenMyRequestsAsync() =>
+        await new SideNavigation(Page).OpenMyRequestsAsync();
+
+    /// <summary>The server's own answer to a leave request that skips the page's checks.</summary>
+    private static async Task<(int Status, string Message)> PostLeaveAsync(MyRequestsPage myRequests, DateOnly start, DateOnly end, string reason) =>
+        await myRequests.PostNewRequestAsync(new Dictionary<string, string>
+        {
+            ["type"] = "Leave",
+            ["leaveTypeId"] = await myRequests.LeaveTypeIdAsync(VacationLeave),
+            ["start"] = MyRequestsPage.Iso(start),
+            ["end"] = MyRequestsPage.Iso(end),
+            ["reason"] = reason
+        });
 
     [Test, Order(1)]
     [Category("FR-01"), Category("Positive Testing"), Category("Business Rule Verification")]
@@ -31,29 +38,29 @@ public class LeaveRequestTests : EmployeeTestBase
         var start = TestDates.Day(1);
         var end = TestDates.Day(2);
 
-        var leavePage = await OpenLeaveFormAsync();
+        // Precondition: the dashboard shows 10 Vacation Leave days remaining.
+        var dashboard = await new SideNavigation(Page).OpenDashboardAsync();
+        Assert.That(await dashboard.GetRemainingDaysAsync(VacationLeave, start.Year), Is.EqualTo(10));
 
-        // Step 2: Select Vacation Leave; the remaining balance of 10 days is displayed.
-        await leavePage.SelectLeaveTypeAsync(VacationLeave);
-        await Expect(leavePage.BalanceCard(VacationLeave, start.Year)).ToContainTextAsync("10/10 Days Left");
+        // Step 1: Open the leave request form (My Requests > New request > Leave).
+        var myRequests = await dashboard.Navigation.OpenMyRequestsAsync();
 
-        // Step 3: Enter dates and reason; values are accepted without validation errors.
-        await leavePage.EnterDatesAsync(start, end);
-        await leavePage.EnterReasonAsync("Family event");
-        await Expect(leavePage.CalculatedDuration).ToHaveTextAsync("Calculated Duration: 2 Days");
+        // Steps 2–3: Select Vacation Leave, enter dates and reason; the popup works out 2 days.
+        await myRequests.FillLeaveAsync(VacationLeave, start, end, "Family event");
+        await Expect(myRequests.Estimate).ToHaveTextAsync("Duration: 2 days");
+        await Expect(myRequests.FormError).ToBeHiddenAsync();
 
         // Step 4: Submit; the request is saved and a success confirmation is displayed.
-        await leavePage.SubmitAsync();
-        await Expect(leavePage.SuccessNotice).ToContainTextAsync("submitted");
-        await Expect(leavePage.ValidationSummary).ToBeEmptyAsync();
+        await myRequests.SubmitAsync();
+        await Expect(myRequests.Toast).ToContainTextAsync("submitted");
 
-        // Step 5: Open My Requests; the two-day request is listed as Pending.
-        var rows = leavePage.RowsFor(start, end);
+        // Step 5: My Requests lists the two-day request as Pending.
+        var rows = myRequests.RowsFor(start, end);
         await Expect(rows).ToHaveCountAsync(1);
-        await Expect(leavePage.Row(rows).Status).ToHaveTextAsync("Pending");
+        await Expect(myRequests.Row(rows).Status).ToHaveTextAsync("Pending");
 
         // Step 6: Dashboard Vacation Leave remaining balance is still 10 days.
-        var dashboard = await leavePage.Navigation.OpenDashboardAsync();
+        dashboard = await myRequests.Navigation.OpenDashboardAsync();
         Assert.That(await dashboard.GetRemainingDaysAsync(VacationLeave, start.Year), Is.EqualTo(10),
             $"Remaining Vacation Leave ({start.Year}) on the dashboard must not change when a request is only Pending.");
 
@@ -74,22 +81,27 @@ public class LeaveRequestTests : EmployeeTestBase
     {
         var start = TestDates.Day(14);
         var end = TestDates.Day(13);
+        var endDateBeforeStart = new Regex("end date cannot be (before|earlier than) the start date", RegexOptions.IgnoreCase);
 
-        var leavePage = await OpenLeaveFormAsync();
+        var myRequests = await OpenMyRequestsAsync();
 
-        // Step 2: Select Vacation Leave; enter start 28 Dec, end 27 Dec, reason.
-        await leavePage.FillAsync(VacationLeave, start, end, "Personal errand");
+        // Step 2: Select Vacation Leave; enter the end date one day before the start date, and a reason.
+        await myRequests.FillLeaveAsync(VacationLeave, start, end, "Personal errand");
 
         // Step 3: Attempt to submit; a message says the end date cannot be earlier than the start date.
-        await leavePage.SubmitAsync();
-        await Expect(leavePage.ValidationSummary).ToContainTextAsync(
-            new Regex("end date cannot be (before|earlier than) the start date", RegexOptions.IgnoreCase));
-        await Expect(leavePage.SuccessNotice).ToHaveCountAsync(0);
+        await myRequests.SubmitAsync();
+        await Expect(myRequests.FormError).ToContainTextAsync(endDateBeforeStart);
+        await Expect(myRequests.Toast).ToBeHiddenAsync();
+
+        // The server refuses it too (not only the page).
+        var (status, message) = await PostLeaveAsync(myRequests, start, end, "Personal errand");
+        Assert.That(status, Is.EqualTo(400));
+        Assert.That(message, Does.Match(endDateBeforeStart));
 
         // Step 4: Open My Requests; no leave request for those two days exists.
-        await leavePage.Navigation.OpenLeaveRequestsAsync();
-        await Expect(leavePage.RowsStartingOn(start)).ToHaveCountAsync(0);
-        await Expect(leavePage.RowsStartingOn(end)).ToHaveCountAsync(0);
+        myRequests = await OpenMyRequestsAsync();
+        await Expect(myRequests.RowsStartingOn(start)).ToHaveCountAsync(0);
+        await Expect(myRequests.RowsStartingOn(end)).ToHaveCountAsync(0);
         Assert.That(await TestDatabase.GetLeaveRequestsAsync(end, start), Is.Empty, $"No leave request may be stored for {TestDates.Show(end)} – {TestDates.Show(start)}.");
     }
 
@@ -100,23 +112,22 @@ public class LeaveRequestTests : EmployeeTestBase
     {
         var day = TestDates.Day(0);
 
-        var leavePage = await OpenLeaveFormAsync();
+        var myRequests = await OpenMyRequestsAsync();
 
         // Step 2: Equal start and end dates are accepted without validation errors.
-        await leavePage.FillAsync(VacationLeave, day, day, "Medical check-up");
-        await Expect(leavePage.CalculatedDuration).ToHaveTextAsync("Calculated Duration: 1 Day");
+        await myRequests.FillLeaveAsync(VacationLeave, day, day, "Medical check-up");
+        await Expect(myRequests.Estimate).ToHaveTextAsync("Duration: 1 day");
 
         // Step 3: Submit; saved with status Pending.
-        await leavePage.SubmitAsync();
-        await Expect(leavePage.SuccessNotice).ToContainTextAsync("submitted");
+        await myRequests.SubmitAsync();
+        await Expect(myRequests.Toast).ToContainTextAsync("submitted");
 
-        // Steps 4–5: Requested days is 1; allowance is 800.00.
-        var rows = leavePage.RowsFor(day, day);
+        // Steps 4–5: Requested days is 1; the allowance stored is 800.00.
+        var rows = myRequests.RowsFor(day, day);
         await Expect(rows).ToHaveCountAsync(1);
-        var row = leavePage.Row(rows);
+        var row = myRequests.Row(rows);
         await Expect(row.Status).ToHaveTextAsync("Pending");
-        await Expect(row.DatesOrInterval).ToHaveTextAsync($"{TestDates.Show(day)} – {TestDates.Show(day)} (1 day)");
-        await Expect(row.AllowanceOrDuration).ToHaveTextAsync(new Regex(@"^₱\s?800\.00$"));
+        await Expect(row.DateAndDuration).ToHaveTextAsync(MyRequestsPage.LeaveText(day, day, 1));
 
         var stored = (await TestDatabase.GetLeaveRequestsAsync(day, day)).Single();
         using (Assert.EnterMultipleScope())
@@ -133,28 +144,27 @@ public class LeaveRequestTests : EmployeeTestBase
     [Description("TC-04: Submit leave from Thursday to Sunday. Expected: 4 requested days; allowance 3,200.00.")]
     public async Task TC_04_LeaveSpanningWeekend_CountsAllCalendarDays()
     {
-        var start = TestDates.Day(3); // Thursday
-        var end = TestDates.Day(6);   // Sunday
+        var start = TestDates.ThursdayToSundayStart; // Thursday
+        var end = start.AddDays(3);                   // Sunday
         Assert.That(start.DayOfWeek, Is.EqualTo(DayOfWeek.Thursday));
         Assert.That(end.DayOfWeek, Is.EqualTo(DayOfWeek.Sunday));
 
-        var leavePage = await OpenLeaveFormAsync();
+        var myRequests = await OpenMyRequestsAsync();
 
         // Step 2: Values accepted without validation errors.
-        await leavePage.FillAsync(VacationLeave, start, end, "Out-of-town trip");
-        await Expect(leavePage.CalculatedDuration).ToHaveTextAsync("Calculated Duration: 4 Days");
+        await myRequests.FillLeaveAsync(VacationLeave, start, end, "Out-of-town trip");
+        await Expect(myRequests.Estimate).ToHaveTextAsync("Duration: 4 days");
 
         // Step 3: Submit; saved as Pending.
-        await leavePage.SubmitAsync();
-        await Expect(leavePage.SuccessNotice).ToContainTextAsync("submitted");
+        await myRequests.SubmitAsync();
+        await Expect(myRequests.Toast).ToContainTextAsync("submitted");
 
         // Steps 4–5: 4 requested days (weekend counted); allowance 3,200.00.
-        var rows = leavePage.RowsFor(start, end);
+        var rows = myRequests.RowsFor(start, end);
         await Expect(rows).ToHaveCountAsync(1);
-        var row = leavePage.Row(rows);
+        var row = myRequests.Row(rows);
         await Expect(row.Status).ToHaveTextAsync("Pending");
-        await Expect(row.DatesOrInterval).ToHaveTextAsync($"{TestDates.Show(start)} – {TestDates.Show(end)} (4 days)");
-        await Expect(row.AllowanceOrDuration).ToHaveTextAsync(new Regex(@"^₱\s?3,200\.00$"));
+        await Expect(row.DateAndDuration).ToHaveTextAsync(MyRequestsPage.LeaveText(start, end, 4));
 
         var stored = (await TestDatabase.GetLeaveRequestsAsync(start, end)).Single();
         using (Assert.EnterMultipleScope())
@@ -174,30 +184,28 @@ public class LeaveRequestTests : EmployeeTestBase
         var firstSegmentEnd = new DateOnly(TestDates.YearEndYear, 12, 31);
         var secondSegmentStart = new DateOnly(TestDates.YearEndYear + 1, 1, 1);
 
-        var leavePage = await OpenLeaveFormAsync();
+        var myRequests = await OpenMyRequestsAsync();
 
         // Step 2: Values accepted without validation errors.
-        await leavePage.FillAsync(VacationLeave, start, end, "Year-end vacation");
+        await myRequests.FillLeaveAsync(VacationLeave, start, end, "Year-end vacation");
 
         // Step 3: Submit; saved and a success confirmation is displayed.
-        await leavePage.SubmitAsync();
-        await Expect(leavePage.ValidationSummary).ToBeEmptyAsync();
-        await Expect(leavePage.SuccessNotice).ToContainTextAsync("submitted");
+        await myRequests.SubmitAsync();
+        await Expect(myRequests.FormError).ToBeHiddenAsync();
+        await Expect(myRequests.Toast).ToContainTextAsync("submitted");
 
         // Step 4: Two Pending leave requests are listed: 30–31 Dec and 1–2 Jan.
-        await Expect(leavePage.RowsFor(start, end)).ToHaveCountAsync(0);
-        var first = leavePage.Row(leavePage.RowsFor(start, firstSegmentEnd));
-        var second = leavePage.Row(leavePage.RowsFor(secondSegmentStart, end));
+        await Expect(myRequests.RowsFor(start, end)).ToHaveCountAsync(0);
+        var first = myRequests.Row(myRequests.RowsFor(start, firstSegmentEnd));
+        var second = myRequests.Row(myRequests.RowsFor(secondSegmentStart, end));
         await Expect(first.Locator).ToHaveCountAsync(1);
         await Expect(second.Locator).ToHaveCountAsync(1);
         await Expect(first.Status).ToHaveTextAsync("Pending");
         await Expect(second.Status).ToHaveTextAsync("Pending");
 
-        // Step 5: Each segment shows 2 days and an allowance of 1,600.00; one balance year each.
-        await Expect(first.DatesOrInterval).ToContainTextAsync("(2 days)");
-        await Expect(second.DatesOrInterval).ToContainTextAsync("(2 days)");
-        await Expect(first.AllowanceOrDuration).ToHaveTextAsync(new Regex(@"^₱\s?1,600\.00$"));
-        await Expect(second.AllowanceOrDuration).ToHaveTextAsync(new Regex(@"^₱\s?1,600\.00$"));
+        // Step 5: Each segment shows 2 days (allowance 1,600.00 each, checked below); one balance year each.
+        await Expect(first.DateAndDuration).ToHaveTextAsync(MyRequestsPage.LeaveText(start, firstSegmentEnd, 2));
+        await Expect(second.DateAndDuration).ToHaveTextAsync(MyRequestsPage.LeaveText(secondSegmentStart, end, 2));
 
         var stored = await TestDatabase.GetLeaveRequestsAsync(start, end);
         Assert.That(stored, Has.Count.EqualTo(2), "The span must be stored as exactly two segments.");
@@ -223,33 +231,36 @@ public class LeaveRequestTests : EmployeeTestBase
 
     [Test, Order(6)]
     [Category("FR-06"), Category("Negative Testing"), Category("Boundary Value Analysis")]
-    [Description("TC-06: Submit leave that starts yesterday. Expected: the browser blocks it, the server refuses it; no leave request is saved.")]
+    [Description("TC-06: Submit leave that starts yesterday. Expected: the page blocks it, the server refuses it; no leave request is saved.")]
     public async Task TC_06_LeaveStartingInThePast_IsRejected()
     {
         var yesterday = TestDates.Yesterday;
 
-        var leavePage = await OpenLeaveFormAsync();
+        var myRequests = await OpenMyRequestsAsync();
 
         // Step 2: Select Vacation Leave; enter yesterday as start and end date, and a reason.
-        await leavePage.FillAsync(VacationLeave, yesterday, yesterday, "Forgot to file");
+        await myRequests.FillLeaveAsync(VacationLeave, yesterday, yesterday, "Forgot to file");
 
-        // Step 3: Attempt to submit; the browser refuses a date before today and nothing is sent.
+        // Step 3: Attempt to submit; the date box refuses a date before today and the popup blocks the request.
         var urlBefore = Page.Url;
-        await leavePage.TrySubmitBlockedByBrowserAsync();
-        Assert.That(await leavePage.IsStartBeforeAllowedMinimumAsync(), Is.True,
+        Assert.That(await myRequests.IsStartBeforeAllowedMinimumAsync(), Is.True,
             "The start date box must refuse a date before today.");
-        Assert.That(await leavePage.GetStartValidationMessageAsync(), Is.Not.Empty);
-        Assert.That(Page.Url, Is.EqualTo(urlBefore), "The form must not be sent with a past start date.");
+        await myRequests.SubmitAsync();
+        await Expect(myRequests.FormError).ToHaveTextAsync("The start date cannot be in the past.");
+        await Expect(myRequests.Toast).ToBeHiddenAsync();
+        Assert.That(Page.Url, Is.EqualTo(urlBefore), "The request must not be sent with a past start date.");
 
-        // Step 4: Bypass the browser limit and submit again; the server refuses it with its own message.
-        await leavePage.RemoveBrowserDateLimitsAsync();
-        await leavePage.SubmitAsync();
-        await Expect(leavePage.ValidationSummary).ToContainTextAsync("The start date cannot be in the past.");
-        await Expect(leavePage.SuccessNotice).ToHaveCountAsync(0);
+        // Step 4: Send it to the server anyway; the server refuses it with its own message.
+        var (status, message) = await PostLeaveAsync(myRequests, yesterday, yesterday, "Forgot to file");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(status, Is.EqualTo(400));
+            Assert.That(message, Is.EqualTo("The start date cannot be in the past."));
+        }
 
         // Step 5: Open My Requests; no leave request for yesterday exists.
-        await leavePage.Navigation.OpenLeaveRequestsAsync();
-        await Expect(leavePage.RowsStartingOn(yesterday)).ToHaveCountAsync(0);
+        myRequests = await OpenMyRequestsAsync();
+        await Expect(myRequests.RowsStartingOn(yesterday)).ToHaveCountAsync(0);
         Assert.That(await TestDatabase.GetLeaveRequestsAsync(yesterday, yesterday), Is.Empty,
             $"No leave request may be stored for {TestDates.Show(yesterday)}.");
     }
@@ -263,26 +274,24 @@ public class LeaveRequestTests : EmployeeTestBase
         var end = start.AddDays(10); // 11 calendar days
         var year = start.Year;
 
-        var leavePage = await OpenLeaveFormAsync();
+        // Step 1: The dashboard shows 10 of 10 Vacation Leave days left.
+        var dashboard = await new SideNavigation(Page).OpenDashboardAsync();
+        Assert.That(await dashboard.GetRemainingDaysAsync(VacationLeave, year), Is.EqualTo(10));
 
-        // Step 2: Select Vacation Leave; the balance card shows 10 of 10 days left.
-        await leavePage.SelectLeaveTypeAsync(VacationLeave);
-        await Expect(leavePage.BalanceCard(VacationLeave, year)).ToContainTextAsync("10/10 Days Left");
-
-        // Step 3: Enter the 11-day span and a reason; the form calculates 11 days.
-        await leavePage.EnterDatesAsync(start, end);
-        await leavePage.EnterReasonAsync("Extended vacation");
-        await Expect(leavePage.CalculatedDuration).ToHaveTextAsync("Calculated Duration: 11 Days");
+        // Steps 2–3: Open My Requests > New request > Leave; enter the 11-day span and a reason; 11 days are calculated.
+        var myRequests = await dashboard.Navigation.OpenMyRequestsAsync();
+        await myRequests.FillLeaveAsync(VacationLeave, start, end, "Extended vacation");
+        await Expect(myRequests.Estimate).ToHaveTextAsync("Duration: 11 days");
 
         // Step 4: Submit; the server refuses: 11 days asked, only 10 available.
-        await leavePage.SubmitAsync();
-        await Expect(leavePage.ValidationSummary).ToContainTextAsync(
+        await myRequests.SubmitAsync();
+        await Expect(myRequests.FormError).ToContainTextAsync(
             new Regex($@"asked for 11 day\(s\) of {VacationLeave} in {year}, but only 10 day\(s\) are available", RegexOptions.IgnoreCase));
-        await Expect(leavePage.SuccessNotice).ToHaveCountAsync(0);
+        await Expect(myRequests.Toast).ToBeHiddenAsync();
 
         // Step 5: No leave request for those days exists; the remaining balance is still 10.
-        await leavePage.Navigation.OpenLeaveRequestsAsync();
-        await Expect(leavePage.RowsStartingOn(start)).ToHaveCountAsync(0);
+        myRequests = await OpenMyRequestsAsync();
+        await Expect(myRequests.RowsStartingOn(start)).ToHaveCountAsync(0);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(await TestDatabase.GetLeaveRequestsAsync(start, end), Is.Empty);
@@ -299,30 +308,26 @@ public class LeaveRequestTests : EmployeeTestBase
         var end = start.AddDays(9); // 10 calendar days
         var year = start.Year;
 
-        var leavePage = await OpenLeaveFormAsync();
+        // Step 1: The dashboard shows 10 of 10 Vacation Leave days left.
+        var dashboard = await new SideNavigation(Page).OpenDashboardAsync();
+        Assert.That(await dashboard.GetRemainingDaysAsync(VacationLeave, year), Is.EqualTo(10));
 
-        // Step 2: Select Vacation Leave; 10 of 10 days left.
-        await leavePage.SelectLeaveTypeAsync(VacationLeave);
-        await Expect(leavePage.BalanceCard(VacationLeave, year)).ToContainTextAsync("10/10 Days Left");
-
-        // Step 3: Enter the 10-day span and a reason; 10 days and an estimate of 8,000.00 are shown.
-        await leavePage.EnterDatesAsync(start, end);
-        await leavePage.EnterReasonAsync("Annual family trip");
-        await Expect(leavePage.CalculatedDuration).ToHaveTextAsync("Calculated Duration: 10 Days");
-        await Expect(leavePage.EstimatedAllowance).ToContainTextAsync("8,000.00");
+        // Steps 2–3: Enter the 10-day span and a reason; 10 days are calculated.
+        var myRequests = await dashboard.Navigation.OpenMyRequestsAsync();
+        await myRequests.FillLeaveAsync(VacationLeave, start, end, "Annual family trip");
+        await Expect(myRequests.Estimate).ToHaveTextAsync("Duration: 10 days");
 
         // Step 4: Submit; saved with a success confirmation.
-        await leavePage.SubmitAsync();
-        await Expect(leavePage.ValidationSummary).ToBeEmptyAsync();
-        await Expect(leavePage.SuccessNotice).ToContainTextAsync("submitted");
+        await myRequests.SubmitAsync();
+        await Expect(myRequests.FormError).ToBeHiddenAsync();
+        await Expect(myRequests.Toast).ToContainTextAsync("submitted");
 
-        // Step 5: Listed as Pending with 10 days and an allowance of 8,000.00.
-        var rows = leavePage.RowsFor(start, end);
+        // Step 5: Listed as Pending with 10 days; the allowance stored is 8,000.00.
+        var rows = myRequests.RowsFor(start, end);
         await Expect(rows).ToHaveCountAsync(1);
-        var row = leavePage.Row(rows);
+        var row = myRequests.Row(rows);
         await Expect(row.Status).ToHaveTextAsync("Pending");
-        await Expect(row.DatesOrInterval).ToHaveTextAsync($"{TestDates.Show(start)} – {TestDates.Show(end)} (10 days)");
-        await Expect(row.AllowanceOrDuration).ToHaveTextAsync(new Regex(@"^₱\s?8,000\.00$"));
+        await Expect(row.DateAndDuration).ToHaveTextAsync(MyRequestsPage.LeaveText(start, end, 10));
 
         var stored = (await TestDatabase.GetLeaveRequestsAsync(start, end)).Single();
         using (Assert.EnterMultipleScope())

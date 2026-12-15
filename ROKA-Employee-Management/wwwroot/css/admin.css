@@ -27,15 +27,10 @@
 
     .admin-search .dash-search-input {
         padding-right: 1rem;
-        font-size: 0.9375rem;
         text-overflow: ellipsis;
     }
 
-/* The Admin menu has seven items with longer names, so the labels are a little tighter. */
-.dash-nav .dash-nav-link {
-    padding: 0 0.75rem;
-    font-size: 1rem;
-}
+/* The Admin menu uses the same size and spacing as the Manager / Employee menu (dashboard.css). */
 
 /* Sidebar icons: dashboard.css only sizes <img> icons, the new Admin icons are inline SVG.
    They use currentColor, so they turn white on the active item without a filter. */
@@ -45,46 +40,40 @@
     flex: none;
 }
 
-/* ---------- Stat cards ---------- */
+/* ---------- Stat cards ----------
+   Size, padding and fonts come from .dash-stat in dashboard.css (the same card on every page).
+   Here only the inline-SVG icon tints, used by every Admin page (one copy instead of one per page). */
 
-.dash-stat-note {
-    margin: 0.25rem 0 0;
-    font-size: 0.8125rem;
-    line-height: 1.3;
-    color: var(--roka-text-muted);
-}
-
-/* Inline SVG icons (the existing tile sizes in dashboard.css are tuned for <img> files). */
 .dash-stat-icon svg {
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 2.45rem;
+    height: 2.45rem;
     flex: none;
 }
 
-.dash-stat-icon--slate {
-    color: #3f5f86;
+.dash-stat-icon--slate,
+.dash-stat-icon--blue {
+    color: #5a7cab;
+    background: #dbe5f4;
 }
 
 .dash-stat-icon--teal {
-    color: #1a7f79;
+    color: #2a8a85;
+    background: #d5ede9;
+}
+
+.dash-stat-icon--coral {
+    color: #e5705f;
+    background: #fbe1dc;
 }
 
 .dash-stat-icon--peach {
-    color: #e07a2b;
-    background: #fde6d2;
+    color: #e8913a;
+    background: #fde8cf;
 }
 
-.admin-stats .dash-stat {
-    gap: 0.875rem;
-    padding: 1rem;
-}
-
-.admin-stats .dash-stat-label {
-    font-size: 0.875rem;
-}
-
-.admin-stats .dash-stat-value {
-    font-size: 1.75rem;
+.dash-stat-icon--green {
+    color: #3f9a68;
+    background: #d9f1e2;
 }
 
 /* ---------- Quick actions + coverage row ---------- */
@@ -147,12 +136,11 @@
 
 .admin-coverage-table {
     min-width: 0;
-    font-size: 0.9375rem;
 }
 
-    /* Names stay on one line; the status text may wrap on narrow screens. */
-    .admin-coverage-table td:nth-child(1),
-    .admin-coverage-table td:nth-child(2) {
+    /* The panel shares its row with Quick Actions, so the name columns may wrap
+       while the status (dot + "Uncovered" / "Routes to Admin") always fits its column. */
+    .admin-coverage-table td:nth-child(4) {
         white-space: nowrap;
     }
 
@@ -162,7 +150,7 @@
     }
 
     .admin-coverage-table td {
-        height: 3rem;
+        height: var(--row-height);
     }
 
     .admin-coverage-table tbody tr:first-child td {
@@ -186,6 +174,13 @@
 
 .admin-coverage-status--uncovered {
     font-weight: 500;
+}
+
+.admin-coverage-route {
+    display: block;
+    font-size: var(--fs-card-note);
+    font-weight: 400;
+    color: var(--roka-text-muted);
 }
 
     .admin-coverage-status--uncovered .admin-dot {
@@ -233,7 +228,7 @@
 
     .admin-queue .portal-tabs button {
         padding: 0.5rem 0.75rem;
-        font-size: 0.9rem;
+        font-size: var(--fs-tab);
     }
 
 .admin-sort {
@@ -243,7 +238,7 @@
 .admin-sort-button {
     height: 2.75rem;
     padding: 0 1.25rem;
-    font-size: 1rem;
+    font-size: var(--fs-sort);
 }
 
 .admin-menu {

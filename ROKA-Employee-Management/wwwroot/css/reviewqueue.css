@@ -13,47 +13,10 @@
 
 .admin-search .dash-search-input {
     padding: 0 0.6rem 0 3.1rem;
-    font-size: 1.05rem;
 }
 
-/* ---------- Stat tiles ---------- */
-
-/* Self-contained, so the page looks right whichever version of admin.css is installed. */
-.rq-content .dash-stat-icon svg {
-    width: 2.45rem;
-    height: 2.45rem;
-    flex: none;
-}
-
-.rq-content .dash-stat-icon--peach {
-    color: #e8913a;
-    background: #fde8cf;
-}
-
-.rq-content .dash-stat-icon--blue {
-    color: #5a7cab;
-    background: #dbe5f4;
-}
-
-.rq-content .dash-stat-icon--coral {
-    color: #e5705f;
-    background: #fbe1dc;
-}
-
-.rq-content .dash-stat-icon--teal {
-    color: #2a8a85;
-    background: #d5ede9;
-}
-
-/* Taller cards, as in the mockup; two-line labels and notes wrap. */
-.rq-stats .dash-stat {
-    min-height: 9.6rem;
-}
-
-.rq-stats .dash-stat-value {
-    line-height: 1.2;
-    white-space: normal;
-}
+/* ---------- Stat tiles ----------
+   Same card as the Accounts page: size, fonts and icon tints are shared (dashboard.css + admin.css). */
 
 /* ---------- Queue panel ---------- */
 
@@ -98,7 +61,7 @@
     height: 2.35rem;
     padding: 0 1rem 0 2.45rem;
     font: inherit;
-    font-size: 0.96rem;
+    font-size: var(--fs-field);
     color: var(--roka-text);
     text-overflow: ellipsis;
     background: rgba(255, 255, 255, 0.55);
@@ -142,7 +105,7 @@
 
     .rq-tabs button {
         padding: 0.36rem 0.7rem;
-        font-size: 0.91rem;
+        font-size: var(--fs-tab);
         line-height: 1.2;
         white-space: nowrap;
         color: #1c2c44;
@@ -172,7 +135,7 @@
     height: 1.85rem;
     padding: 0 0.75rem;
     font: inherit;
-    font-size: 0.9rem;
+    font-size: var(--fs-sort);
     font-weight: 500;
     color: #fff;
     background: linear-gradient(100deg, #143a64 0%, #1a6a82 55%, #22a597 100%);
@@ -212,7 +175,7 @@
 .rq-table {
     min-width: 58rem;
     table-layout: fixed;
-    font-size: 1rem;
+    font-size: var(--fs-table);
     border-bottom: 0.12rem solid #ccd4de;
 }
 
@@ -251,7 +214,7 @@
     z-index: 2;
     height: 2.4rem;
     padding: 0 0.4rem;
-    font-size: 0.9rem;
+    font-size: var(--fs-table-head);
     font-weight: 500;
     color: #1c2c44;
     white-space: nowrap;
@@ -261,9 +224,9 @@
 }
 
 .rq-table tbody td {
-    height: 3.53rem;
+    height: var(--row-height);
     padding: 0 0.4rem;
-    font-size: 0.96rem;
+    font-size: var(--fs-table);
     color: #14243a;
     border-top: 0.12rem solid #ccd4de;
     overflow: hidden;

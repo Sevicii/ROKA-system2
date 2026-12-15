@@ -148,7 +148,15 @@
                                 <td>@d.DirectReports</td>
                                 <td>
                                     <span class="admin-coverage-status admin-coverage-status--@(d.IsCovered ? "covered" : "uncovered")">
-                                        <span class="admin-dot" aria-hidden="true"></span>@(d.IsCovered ? "Covered" : "Uncovered → Routes to Admin")
+                                        <span class="admin-dot" aria-hidden="true"></span>
+                                        @if (d.IsCovered)
+                                        {
+                                            <span>Covered</span>
+                                        }
+                                        else
+                                        {
+                                            <span>Uncovered<small class="admin-coverage-route">Routes to Admin</small></span>
+                                        }
                                     </span>
                                 </td>
                             </tr>
@@ -203,7 +211,7 @@
                             <td>@r.ScopeLabel</td>
                             <td>@r.RequestType</td>
                             <td>@r.Details</td>
-                            <td class="dash-cell-reason">@r.Reason</td>
+                            <td class="dash-cell-reason" title="@r.Reason">@r.Reason</td>
                             <td><span class="admin-assigned admin-assigned--@r.ClaimState">@r.AssignedLabel</span></td>
                             <td class="dash-col-action">
                                 @* A plain link: opening a request never claims it, claiming is a button on the queue page. *@

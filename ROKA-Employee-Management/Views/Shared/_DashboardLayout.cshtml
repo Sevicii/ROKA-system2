@@ -1,10 +1,15 @@
 @using System.Security.Claims
 @{
-    // Each page sets: ViewData["Title"], ViewData["ActiveNav"] (dashboard | leave | overtime | undertime | reports | history)
+    // Each page sets: ViewData["Title"], ViewData["ActiveNav"]
+    //   Employee: dashboard | myrequests | history
+    //   Manager (ViewData["ManagerNav"] = true): dashboard | leave | overtime | undertime | myrequests | reports | history
     var managerNav = ViewData["ManagerNav"] as bool? ?? false;
-    var navController = managerNav ? "Manager" : "Requests";
     var active = ViewData["ActiveNav"] as string ?? "dashboard";
     var hasNotifications = ViewData["HasNotifications"] as bool? ?? false;
+    // Optional (used by Manager "My Requests", the same page as the Admin one): a subtitle under the title,
+    // a longer search placeholder (wider search box) and buttons next to the search box (section TopbarActions).
+    var subtitle = ViewData["Subtitle"] as string;
+    var searchPlaceholder = ViewData["SearchPlaceholder"] as string;
     // Who is logged in: read from the login cookie that AccountController created.
     var employeeName = User.Identity?.Name ?? "Employee";
     var employeeEmail = User.FindFirst(ClaimTypes.Email)?.Value ?? string.Empty;
@@ -43,20 +48,33 @@
                     <img src="~/images/icons/Dashboard_icon.svg" alt="" aria-hidden="true" />
                     <span>Dashboard</span>
                 </a>
-                <a id="dash-nav-leave" class="@NavClass("leave")" data-testid="dash-nav-leave"
-                   asp-controller="@navController" asp-action="Leave" aria-current="@Current("leave")">
-                    <img src="~/images/icons/leave_request.svg" alt="" aria-hidden="true" />
-                    <span>Leave Requests</span>
-                </a>
-                <a id="dash-nav-overtime" class="@NavClass("overtime")" data-testid="dash-nav-overtime"
-                   asp-controller="@navController" asp-action="Overtime" aria-current="@Current("overtime")">
-                    <img src="~/images/icons/Overtime_Requests.svg" alt="" aria-hidden="true" />
-                    <span>Overtime Requests</span>
-                </a>
-                <a id="dash-nav-undertime" class="@NavClass("undertime")" data-testid="dash-nav-undertime"
-                   asp-controller="@navController" asp-action="Undertime" aria-current="@Current("undertime")">
-                    <img src="~/images/icons/Overtime_Requests.svg" alt="" aria-hidden="true" />
-                    <span>Undertime Requests</span>
+                @if (managerNav)
+                {
+                    @* The Manager's TEAM review queues (requests assigned to them), not their own requests. *@
+                    <a id="dash-nav-leave" class="@NavClass("leave")" data-testid="dash-nav-leave"
+                       asp-controller="Manager" asp-action="Leave" aria-current="@Current("leave")">
+                        <img src="~/images/icons/leave_request.svg" alt="" aria-hidden="true" />
+                        <span>Leave Requests</span>
+                    </a>
+                    <a id="dash-nav-overtime" class="@NavClass("overtime")" data-testid="dash-nav-overtime"
+                       asp-controller="Manager" asp-action="Overtime" aria-current="@Current("overtime")">
+                        <img src="~/images/icons/Overtime_Requests.svg" alt="" aria-hidden="true" />
+                        <span>Overtime Requests</span>
+                    </a>
+                    <a id="dash-nav-undertime" class="@NavClass("undertime")" data-testid="dash-nav-undertime"
+                       asp-controller="Manager" asp-action="Undertime" aria-current="@Current("undertime")">
+                        <img src="~/images/icons/Overtime_Requests.svg" alt="" aria-hidden="true" />
+                        <span>Undertime Requests</span>
+                    </a>
+                }
+                @* Own requests: the same page and clock icon as the Admin "My Requests", for Managers and Employees. *@
+                <a id="dash-nav-myrequests" class="@NavClass("myrequests")" data-testid="dash-nav-myrequests"
+                   asp-controller="@(managerNav ? "Manager" : "Requests")" asp-action="MyRequests" aria-current="@Current("myrequests")">
+                    <svg viewBox="0 0 24 24" width="22" height="22" style="flex:none" aria-hidden="true">
+                        <path d="M4.2 12a7.8 7.8 0 1 0 2.4-5.6L4.2 8.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                        <path d="M4.2 4.2v4.4h4.4M12 8v4.2l2.8 1.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <span>My Requests</span>
                 </a>
                 @if (managerNav)
                 {
@@ -70,32 +88,41 @@
                 }
             </nav>
 
+            @* Every role has Request History (the Admin layout has the same link). *@
             <a id="dash-nav-history" class="@NavClass("history") dash-nav-link--bottom" data-testid="dash-nav-history"
                asp-controller="Requests" asp-action="History" aria-current="@Current("history")">
                 <img src="~/images/icons/hitory.svg" alt="" aria-hidden="true" />
-                <span>@(managerNav ? "My Requests" : "Request History")</span>
+                <span>Request History</span>
             </a>
-            @if (!managerNav && User.IsInRole("Manager"))
-            {
-                <a class="portal-back" asp-controller="Manager" asp-action="Index">Back to team review</a>
-            }
         </aside>
 
         <!-- ========== Main panel ========== -->
         <div id="dash-main" class="dash-main" data-testid="dash-main">
 
             <header id="dash-topbar" class="dash-topbar">
-                <h1 id="dash-page-title" class="dash-page-title" data-testid="dash-page-title">@ViewData["Title"]</h1>
+                @if (string.IsNullOrEmpty(subtitle))
+                {
+                    <h1 id="dash-page-title" class="dash-page-title" data-testid="dash-page-title">@ViewData["Title"]</h1>
+                }
+                else
+                {
+                    <div class="admin-title-block">
+                        <h1 id="dash-page-title" class="dash-page-title" data-testid="dash-page-title">@ViewData["Title"]</h1>
+                        <p id="admin-subtitle" class="admin-subtitle" data-testid="admin-subtitle">@subtitle</p>
+                    </div>
+                }
 
                 <div class="dash-topbar-tools">
-                    <form id="dash-search-form" class="dash-search" role="search" method="get" onsubmit="return false;">
+                    <form id="dash-search-form" class="dash-search@(searchPlaceholder == null ? "" : " admin-search")" role="search" method="get" onsubmit="return false;">
                         <svg class="dash-search-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2" />
                             <path d="M15.5 15.5 21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
                         </svg>
                         <input id="dash-search-input" class="dash-search-input" data-testid="dash-search-input"
-                               type="search" placeholder="Search..." aria-label="Search" />
+                               type="search" placeholder="@(searchPlaceholder ?? "Search...")" aria-label="Search" />
                     </form>
+
+                    @await RenderSectionAsync("TopbarActions", required: false)
 
                     <button id="dash-notification-button" class="dash-icon-button" data-testid="dash-notification-button"
                             type="button" aria-label="Notifications">

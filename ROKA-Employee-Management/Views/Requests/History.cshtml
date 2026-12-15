@@ -1,0 +1,68 @@
+@model RequestsPageModel
+@using ROKA_Employee_Management.Services
+@{
+    // Request History for every role, inside that role's own layout:
+    // HR Admin / Super Admin -> Admin layout; Manager -> Manager sidebar; Employee -> Employee sidebar.
+    var isAdmin = User.IsInRole(Roles.HrAdmin) || User.IsInRole(Roles.SuperAdmin);
+    Layout = isAdmin ? "_AdminLayout" : "_DashboardLayout";
+    ViewData["ManagerNav"] = !isAdmin && User.IsInRole(Roles.Manager);
+    ViewData["Title"] = "Request History";
+    ViewData["ActiveNav"] = "history";
+    if (isAdmin) { ViewData["SearchPlaceholder"] = "Search requests, history..."; }
+
+    var now = DateTime.Now;
+    var monthly = Model.Records.Where(r => r.StartAt.Year == now.Year && r.StartAt.Month == now.Month).ToList();
+    var reviewNote = isAdmin
+        ? "Your own requests are reviewed by a Super Admin, never by you."
+        : User.IsInRole(Roles.Manager)
+            ? "Your own requests are reviewed by an HR Admin or Super Admin, not by another Manager."
+            : null;
+}
+
+@section Scripts {
+    @* The Admin layout does not load portal.js (type tabs, sort and search of this table); the other layout does. *@
+    @if (isAdmin)
+    {
+        <script src="~/js/portal.js" asp-append-version="true"></script>
+    }
+}
+
+@Html.AntiForgeryToken()
+<main class="dash-content portal-content">
+    @if (reviewNote != null) { <p class="portal-notice">@reviewNote</p> }
+    <div class="portal-history">
+        <div class="request-list-column">
+            <section aria-label="Request summary">
+                @* Same card as every other page (.dash-stat); the three cards share the full row. *@
+                <div class="dash-stats">
+                    <article class="dash-stat dash-stat--teal">
+                        <span class="dash-stat-icon dash-stat-icon--slate"><img src="~/images/icons/hitory.svg" alt="" aria-hidden="true" /></span>
+                        <div>
+                            <p class="dash-stat-label">Total Requests (Mo)</p>
+                            <p class="dash-stat-value">@monthly.Count Requests</p>
+                            <p class="dash-stat-note">Current calendar month</p>
+                        </div>
+                    </article>
+                    <article class="dash-stat dash-stat--amber">
+                        <span class="dash-stat-icon dash-stat-icon--amber"><img src="~/images/icons/clock.svg" alt="" aria-hidden="true" /></span>
+                        <div>
+                            <p class="dash-stat-label">Approved This Month</p>
+                            <p class="dash-stat-value">@monthly.Count(r => r.Status == RequestStatus.Approved) Approved</p>
+                            <p class="dash-stat-note">Completed reviews</p>
+                        </div>
+                    </article>
+                    <article class="dash-stat dash-stat--navy">
+                        <span class="dash-stat-icon dash-stat-icon--slate"><img src="~/images/icons/hitory.svg" alt="" aria-hidden="true" /></span>
+                        <div>
+                            <p class="dash-stat-label">Rejected / Pending (Mo)</p>
+                            <p class="dash-stat-value">@monthly.Count(r => r.Status != RequestStatus.Approved) Records</p>
+                            <p class="dash-stat-note">Awaiting or declined</p>
+                        </div>
+                    </article>
+                </div>
+            </section>
+            <partial name="_PersonalRequestsTable" model="Model" />
+        </div>
+    </div>
+</main>
+<partial name="_RequestDialogs" model="Model.Dashboard" />

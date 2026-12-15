@@ -160,19 +160,6 @@ namespace ROKA_Employee_Management.Data
             return (await connection.QueryAsync<RequestOverview>(sql, new { ReviewerId = reviewerId, RequestType = requestType })).ToList();
         }
 
-        /// <summary>Leave allowance (days x wage at submission) per leave request id.</summary>
-        public async Task<Dictionary<int, decimal>> GetLeaveAllowancesAsync(int employeeId)
-        {
-            const string sql = @"
-                SELECT leave_request_id AS Id, leave_allowance AS Allowance
-                  FROM leave_requests
-                 WHERE employee_id = @EmployeeId";
-
-            using var connection = new MySqlConnection(_connectionString);
-            var rows = await connection.QueryAsync<(int Id, decimal Allowance)>(sql, new { EmployeeId = employeeId });
-            return rows.ToDictionary(r => r.Id, r => r.Allowance);
-        }
-
         /// <summary>Numbers for the Manager dashboard. The team = active employees whose manager_id is this manager.</summary>
         public async Task<TeamStats> GetTeamStatsAsync(int managerId)
         {

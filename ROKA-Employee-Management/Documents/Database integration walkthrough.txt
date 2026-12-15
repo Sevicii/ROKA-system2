@@ -91,14 +91,16 @@ Logging in uses ASP.NET Core's built-in cookie authentication (no package).
       -> MySQL tables
 
   Employee files a request
-    Requests/Index.cshtml form  ->  POST /Requests/Create
+    My Requests "New Request" popup (wwwroot/js/myrequests.js)  ->  POST /Requests/CreateMyRequest
+      -> AdminMyRequestsService.SubmitForEmployeeAsync   checks the role (Managers / Admins post to /Manager/CreateMyRequest, /Admin/CreateMyRequest)
       -> RequestService.SubmitAsync    R1, R2, R3 or R4, R9, then R5 picks the reviewer
       -> RequestRepository.InsertLeaveAsync / InsertTimeRequestAsync
       -> leave_requests / overtime_requests / undertime_requests  (status 'Pending')
-    Refused? The form is shown again with the message and what was typed.
+    Refused? The popup stays open and shows the message (JSON { message }, 400).
 
   Employee edits or deletes a Pending request (Edit / Delete popups)
-    wwwroot/js/Dashboard.js  ->  POST /Requests/Update  or  /Requests/Delete
+    wwwroot/js/myrequests.js  ->  POST /Requests/UpdateMyRequest  or  /Requests/DeleteMyRequest
+    (Dashboard and Request History: wwwroot/js/Dashboard.js  ->  POST /Requests/Update  or  /Requests/Delete)
       -> RequestService.EditAsync / DeleteAsync      R6, then R1-R4 and R9 for edits
       -> RequestRepository.UpdateLeaveAsync / UpdateTimeRequestAsync / DeleteAsync
     Answer: JSON { message } with 200, 400, 404 or 409.
@@ -112,7 +114,8 @@ Logging in uses ASP.NET Core's built-in cookie authentication (no package).
 
   Pages that show data
     /Dashboard            RequestService.BuildDashboardAsync
-    /Requests/...         RequestService.BuildRequestsPageAsync
+    /Requests/History     RequestService.BuildHistoryPageAsync
+    /Requests/MyRequests  AdminMyRequestsService.BuildEmployeePageAsync
     /Manager/...          RequestService.BuildManagerPageAsync
     They read the views v_request_overview (all three request types in one
     list) and v_employee_leave_balances (total / used / pending days).

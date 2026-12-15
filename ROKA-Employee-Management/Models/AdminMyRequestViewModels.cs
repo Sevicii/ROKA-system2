@@ -2,9 +2,34 @@
 
 namespace ROKA_Employee_Management.Models;
 
-/// <summary>Everything Views/Admin/MyRequests.cshtml shows: the Admin's OWN leave, overtime and undertime requests.</summary>
+/// <summary>
+/// Who the "My Requests" page is for. The page is the same for everyone; only the wording (who reviews the
+/// request) and the endpoints differ.
+/// </summary>
+public enum MyRequestsAudience
+{
+    /// <summary>/Admin/MyRequests: HR Admin or Super Admin, reviewed by a Super Admin.</summary>
+    Admin,
+    /// <summary>/Manager/MyRequests: reviewed by an HR Admin or Super Admin.</summary>
+    Manager,
+    /// <summary>/Requests/MyRequests: reviewed by the employee's Manager.</summary>
+    Employee
+}
+
+/// <summary>
+/// Everything Views/Shared/_MyRequestsPage.cshtml shows: the signed-in person's OWN leave, overtime and undertime
+/// requests. Used by /Admin/MyRequests, /Manager/MyRequests and /Requests/MyRequests.
+/// </summary>
 public class MyRequestsViewModel
 {
+    public MyRequestsAudience Audience { get; set; } = MyRequestsAudience.Admin;
+
+    // ---------------- Endpoints (set by each view; read by wwwroot/js/myrequests.js) ----------------
+
+    public string CreateUrl { get; set; } = string.Empty;
+    public string UpdateUrl { get; set; } = string.Empty;
+    public string DeleteUrl { get; set; } = string.Empty;
+
     // ---------------- Stat cards ----------------
 
     /// <summary>"My Pending Requests": own requests still waiting for another Admin.</summary>
@@ -78,6 +103,18 @@ public class MyRequestRow
 
     /// <summary>"Waiting for another Admin or Super Admin", a reviewer's name, or the person who decided.</summary>
     public string ReviewerLabel { get; set; } = string.Empty;
+
+    // ---------------- Edit popup (Pending requests only) ----------------
+
+    /// <summary>The leave type id for leave requests, otherwise null.</summary>
+    public int? LeaveTypeId { get; set; }
+
+    /// <summary>"2026-12-22" for leave, "2026-12-22T18:00" for overtime / undertime (the input formats).</summary>
+    public string StartValue { get; set; } = string.Empty;
+
+    public string EndValue { get; set; } = string.Empty;
+
+    public bool IsPending => StatusKey == "pending";
 
     /// <summary>Lower-case text the search box looks in.</summary>
     public string SearchText => string.Join(' ', new[]

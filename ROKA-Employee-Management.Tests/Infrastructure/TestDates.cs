@@ -11,7 +11,7 @@ namespace ROKA_Employee_Management.Tests.Infrastructure;
 /// so saved requests from one test never overlap another.
 ///
 /// Layout, counted in days from <see cref="Base"/> (always a Monday, at least 7 days ahead):
-///   Leave      TC-03 = +0, TC-01 = +1..+2, TC-04 = +3 (Thu)..+6 (Sun), TC-02 = +14 / +13,
+///   Leave      TC-03 = +0, TC-01 = +1..+2, TC-04 = +3 (Thu)..+6 (Sun) (or -4..-1 near 31 Dec), TC-02 = +14 / +13,
 ///              TC-08 = 10 days from +35, TC-07 = 11 days right after TC-08 (see LongLeaveStart)
 ///   Overtime   TC-09..TC-12 = +7..+10, TC-13 = +11 22:00 to +12 02:00, TC-14 = +15, TC-16 = +16
 ///   Undertime  TC-17..TC-21 = +21..+25, TC-22 = +26, TC-24 = +27, TC-25 = +28
@@ -36,6 +36,13 @@ public static class TestDates
 
     public static DateOnly YearEndStart => new(YearEndYear, 12, 30);
     public static DateOnly YearEndEnd => new(YearEndYear + 1, 1, 2);
+
+    /// <summary>
+    /// Thursday of the Thursday-to-Sunday leave (TC-04): +3, or the week before Base (-4..-1) when +3..+6 would
+    /// cross 31 December (the app would rightly split it in two). The two weeks can never both cross the year end,
+    /// and -4 is still at least 3 days ahead because Base is at least 7 days ahead.
+    /// </summary>
+    public static DateOnly ThursdayToSundayStart => Day(3).Year == Day(6).Year ? Day(3) : Day(-4);
 
     /// <summary>Yesterday: used by the "start in the past" cases (TC-06, TC-15, TC-23).</summary>
     public static DateOnly Yesterday => Today.AddDays(-1);

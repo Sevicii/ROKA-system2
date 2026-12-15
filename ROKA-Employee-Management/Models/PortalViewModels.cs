@@ -14,15 +14,12 @@ public class NewRequestInput
     public IFormFile? Attachment { get; set; }   // Leave only, optional (RequestService R10)
 }
 
+/// <summary>Request History (/Requests/History): every request of the signed-in person, all types, any role.</summary>
 public class RequestsPageModel
 {
-    public string Type { get; set; } = RequestTypes.Leave;
-    public bool IsHistory { get; set; }
+    /// <summary>Leave types and balances for the Edit popup (_RequestDialogs).</summary>
     public DashboardViewModel Dashboard { get; set; } = new();
     public List<RequestOverview> Records { get; set; } = [];
-    public Dictionary<int, decimal> Allowances { get; set; } = [];
-    public decimal WagePerDay { get; set; }
-    public NewRequestInput Input { get; set; } = new();
 }
 
 public class ManagerPageModel

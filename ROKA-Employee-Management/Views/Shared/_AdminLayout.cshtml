@@ -1,7 +1,7 @@
 ﻿@using System.Security.Claims
 @{
     // Each page sets: ViewData["Title"], ViewData["Subtitle"] (optional),
-    // ViewData["ActiveNav"] (dashboard | accounts | leaveconfig | balances | coverage | myrequests | reports | audit)
+    // ViewData["ActiveNav"] (dashboard | accounts | leaveconfig | balances | queue | coverage | myrequests | reports | audit | history)
     // ViewData["HasNotifications"] and ViewData["PendingCount"] (optional, for the bell).
     var active = ViewData["ActiveNav"] as string ?? "dashboard";
     var subtitle = ViewData["Subtitle"] as string;
@@ -33,7 +33,7 @@
 </head>
 <body id="dash-body" data-pending-count="@pendingCount">
 
-    <div id="dash-shell" class="dash-shell" data-testid="dash-shell">
+    <div id="dash-shell" class="dash-shell dash-shell--admin" data-testid="dash-shell">
 
         <!-- ========== Sidebar ========== -->
         <aside id="dash-sidebar" class="dash-sidebar" data-testid="dash-sidebar">
@@ -129,6 +129,13 @@
                     <span>Audit Log</span>
                 </a>
             </nav>
+
+            @* Every role has Request History (the Employee / Manager layout has the same link). *@
+            <a id="dash-nav-history" class="@NavClass("history") dash-nav-link--bottom" data-testid="dash-nav-history"
+               asp-controller="Requests" asp-action="History" aria-current="@Current("history")">
+                <img src="~/images/icons/hitory.svg" alt="" aria-hidden="true" />
+                <span>Request History</span>
+            </a>
         </aside>
 
         <!-- ========== Main panel ========== -->
