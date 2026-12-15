@@ -264,7 +264,7 @@ public class UndertimeRequestTests : EmployeeTestBase
         // Step 4: Change the absence start to 16:00 and the reason, then save; the page confirms the update.
         await myRequests.StartInput.FillAsync(MyRequestsPage.Iso(newStart));
         await myRequests.EnterReasonAsync(newReason);
-        await Expect(myRequests.Estimate).ToHaveTextAsync("Duration: 1 hr");
+        await Expect(myRequests.Estimate).ToHaveTextAsync("Duration: 1 hrs (60 mins)");
         await myRequests.SubmitAsync();
         await Expect(myRequests.Toast).ToContainTextAsync($"Request {requestId} updated.");
 
