@@ -12,10 +12,10 @@ namespace ROKA_Employee_Management.Tests.Infrastructure;
 ///
 /// Layout, counted in days from <see cref="Base"/> (always a Monday, at least 7 days ahead):
 ///   Leave      TC-03 = +0, TC-01 = +1..+2, TC-04 = +3 (Thu)..+6 (Sun) (or -4..-1 near 31 Dec), TC-02 = +14 / +13,
-///              TC-08 = 10 days from +35, TC-07 = 11 days right after TC-08 (see LongLeaveStart)
-///   Overtime   TC-09..TC-12 = +7..+10, TC-13 = +11 22:00 to +12 02:00, TC-14 = +15, TC-16 = +16
-///   Undertime  TC-17..TC-21 = +21..+25, TC-22 = +26, TC-24 = +27, TC-25 = +28
-///   Past       TC-06, TC-15, TC-23 = yesterday (must be refused)
+///              TC-08 = 10 days from +35, TC-07 = 11 days right after TC-08 (see LongLeaveStart), TC-09 = +29
+///   Overtime   TC-10..TC-13 = +7..+10, TC-14 = +11 22:00 to +12 02:00, TC-15 = +15, TC-17 = +16
+///   Undertime  TC-18 = +21, TC-19..TC-21 = +23..+25, TC-22 = +26, TC-24 = +27, TC-25 = +28
+///   Past       TC-06, TC-16, TC-23 = yesterday (must be refused)
 ///   Year end   TC-05 = 30 Dec to 2 Jan of the first year whose 30 Dec is after all of the above.
 /// </summary>
 public static class TestDates
@@ -44,7 +44,7 @@ public static class TestDates
     /// </summary>
     public static DateOnly ThursdayToSundayStart => Day(3).Year == Day(6).Year ? Day(3) : Day(-4);
 
-    /// <summary>Yesterday: used by the "start in the past" cases (TC-06, TC-15, TC-23).</summary>
+    /// <summary>Yesterday: used by the "start in the past" cases (TC-06, TC-16, TC-23).</summary>
     public static DateOnly Yesterday => Today.AddDays(-1);
 
     public static DateTime YesterdayAt(int hour, int minute = 0) => Yesterday.ToDateTime(new TimeOnly(hour, minute));

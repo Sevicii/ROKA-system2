@@ -5,7 +5,7 @@ using ROKA_Employee_Management.Tests.Pages;
 namespace ROKA_Employee_Management.Tests.Tests;
 
 /// <summary>
-/// Feature F-01 Leave Request — test cases TC-01 to TC-08 of test plan TP-001 (Section 7.1 / 8).
+/// Feature F-01 Leave Request — test cases TC-01 to TC-09 of test plan TP-001 (Section 7.1 / 8).
 /// Each test follows the numbered procedure of its test case. Requests are filed on My Requests
 /// (New Request popup); the stored records are checked in the database.
 /// </summary>
@@ -337,5 +337,53 @@ public class LeaveRequestTests : EmployeeTestBase
             Assert.That(stored.Status, Is.EqualTo("Pending"));
             Assert.That(stored.BalanceYear, Is.EqualTo(year));
         }
+    }
+
+    [Test, Order(9)]
+    [Category("FR-08"), Category("Negative Testing")]
+    [Description("TC-09: Submit a leave request with a Word document (.docx) attached. Expected: rejected with a file-type message; no leave request (and so no attachment) is saved.")]
+    public async Task TC_09_LeaveWithUnsupportedAttachment_IsRejected()
+    {
+        var day = TestDates.Day(29);
+        const string fileName = "medical_certificate.docx";
+        const string wordMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        // A Word document is a ZIP file: "PK" header, about 20 KB.
+        var wordBytes = new byte[20 * 1024];
+        new byte[] { 0x50, 0x4B, 0x03, 0x04 }.CopyTo(wordBytes, 0);
+
+        // Steps 1–2: Open My Requests > New Request > Leave; Vacation Leave, one day, reason Sick leave.
+        var myRequests = await OpenMyRequestsAsync();
+        await myRequests.FillLeaveAsync(VacationLeave, day, day, "Sick leave");
+        await Expect(myRequests.Estimate).ToHaveTextAsync("Duration: 1 day");
+        await Expect(myRequests.AttachmentInput).ToBeAttachedAsync();
+
+        // Step 3: Choose medical_certificate.docx as the attachment.
+        await myRequests.AttachmentInput.SetInputFilesAsync(new FilePayload { Name = fileName, MimeType = wordMime, Buffer = wordBytes });
+
+        // Step 4: Submit; the page refuses the file type.
+        await myRequests.SubmitAsync();
+        await Expect(myRequests.FormError).ToHaveTextAsync("Attach a PDF, JPG or PNG file.");
+        await Expect(myRequests.Toast).ToBeHiddenAsync();
+
+        // The server refuses it too (not only the page).
+        var (status, message) = await myRequests.PostNewRequestWithFileAsync(new Dictionary<string, string>
+        {
+            ["type"] = "Leave",
+            ["leaveTypeId"] = await myRequests.LeaveTypeIdAsync(VacationLeave),
+            ["start"] = MyRequestsPage.Iso(day),
+            ["end"] = MyRequestsPage.Iso(day),
+            ["reason"] = "Sick leave"
+        }, fileName, wordMime, wordBytes);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(status, Is.EqualTo(400));
+            Assert.That(message, Is.EqualTo("Attach a PDF, JPG or PNG file."));
+        }
+
+        // Step 5: No leave request for that day exists (an attachment is only stored with its leave request).
+        myRequests = await OpenMyRequestsAsync();
+        await myRequests.ShowStatusAsync("all");
+        await Expect(myRequests.RowsStartingOn(day)).ToHaveCountAsync(0);
+        Assert.That(await TestDatabase.GetLeaveRequestsAsync(day, day), Is.Empty);
     }
 }

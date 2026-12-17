@@ -5,7 +5,7 @@ using ROKA_Employee_Management.Tests.Pages;
 namespace ROKA_Employee_Management.Tests.Tests;
 
 /// <summary>
-/// Feature F-03 Undertime Request — test cases TC-17 to TC-25 of test plan TP-001 (Section 7.3 / 8).
+/// Feature F-03 Undertime Request — test cases TC-18 to TC-25 of test plan TP-001 (Section 7.3 / 8).
 /// For undertime, the start is the absence start and the end is the scheduled shift end.
 /// Requests are filed, edited and deleted on My Requests (popups, type Undertime).
 /// </summary>
@@ -106,9 +106,9 @@ public class UndertimeRequestTests : EmployeeTestBase
     }
 
     [Test, Order(1)]
-    [Category("FR-15"), Category("FR-16"), Category("Positive Testing"), Category("Data Verification")]
-    [Description("TC-17: Submit valid undertime from 15:00 to 17:00. Expected: saved as Pending; 120 minutes (2 hours).")]
-    public async Task TC_17_SubmitValidUndertime_SavedAsPendingWith120Minutes()
+    [Category("FR-16"), Category("FR-17"), Category("Positive Testing"), Category("Data Verification")]
+    [Description("TC-18: Submit valid undertime from 15:00 to 17:00. Expected: saved as Pending; 120 minutes (2 hours).")]
+    public async Task TC_18_SubmitValidUndertime_SavedAsPendingWith120Minutes()
     {
         await SubmitAndVerifySavedAsync(
             TestDates.At(21, 15), TestDates.At(21, 17), "Medical appointment",
@@ -116,17 +116,7 @@ public class UndertimeRequestTests : EmployeeTestBase
     }
 
     [Test, Order(2)]
-    [Category("FR-16"), Category("Data Verification")]
-    [Description("TC-18: Submit undertime from 16:15 to 17:00. Expected: 45 minutes (0.75 hours).")]
-    public async Task TC_18_UndertimeDuration_IsCalculatedToTheMinute()
-    {
-        await SubmitAndVerifySavedAsync(
-            TestDates.At(22, 16, 15), TestDates.At(22, 17), "Family errand",
-            expectedEstimate: "Duration: 0.8 hrs (45 mins)", expectedMinutes: 45);
-    }
-
-    [Test, Order(3)]
-    [Category("FR-17"), Category("Negative Testing"), Category("Boundary Value Analysis")]
+    [Category("FR-18"), Category("Negative Testing"), Category("Boundary Value Analysis")]
     [Description("TC-19: Submit undertime with an end time earlier than the start time. Expected: rejected; nothing saved.")]
     public async Task TC_19_UndertimeEndBeforeStart_IsRejected()
     {
@@ -134,8 +124,8 @@ public class UndertimeRequestTests : EmployeeTestBase
             "Personal errand", blankReason: false);
     }
 
-    [Test, Order(4)]
-    [Category("FR-18"), Category("Negative Testing")]
+    [Test, Order(3)]
+    [Category("FR-19"), Category("Negative Testing")]
     [Description("TC-20: Submit undertime with a blank reason. Expected: required-field validation appears; nothing saved.")]
     public async Task TC_20_UndertimeWithBlankReason_IsRejected()
     {
@@ -143,8 +133,8 @@ public class UndertimeRequestTests : EmployeeTestBase
             "", blankReason: true);
     }
 
-    [Test, Order(5)]
-    [Category("FR-19"), Category("Business Rule Verification")]
+    [Test, Order(4)]
+    [Category("FR-20"), Category("Business Rule Verification")]
     [Description("TC-21: Submit undertime and compare leave balances before and after. Expected: saved as Undertime; leave credits unchanged.")]
     public async Task TC_21_Undertime_DoesNotDeductLeaveCredits()
     {
@@ -192,8 +182,8 @@ public class UndertimeRequestTests : EmployeeTestBase
         }
     }
 
-    [Test, Order(6)]
-    [Category("FR-17"), Category("Negative Testing"), Category("Boundary Value Analysis")]
+    [Test, Order(5)]
+    [Category("FR-18"), Category("Negative Testing"), Category("Boundary Value Analysis")]
     [Description("TC-22: Submit undertime whose shift end equals its absence start (0 minutes). Expected: rejected; nothing saved.")]
     public async Task TC_22_UndertimeEndEqualToStart_IsRejected()
     {
@@ -202,8 +192,8 @@ public class UndertimeRequestTests : EmployeeTestBase
             "Leaving at shift end", blankReason: false);
     }
 
-    [Test, Order(7)]
-    [Category("FR-20"), Category("Negative Testing"), Category("Boundary Value Analysis")]
+    [Test, Order(6)]
+    [Category("FR-21"), Category("Negative Testing"), Category("Boundary Value Analysis")]
     [Description("TC-23: Submit undertime whose absence started yesterday. Expected: the page blocks it, the server refuses it; nothing saved.")]
     public async Task TC_23_UndertimeStartingInThePast_IsRejected()
     {
@@ -236,8 +226,8 @@ public class UndertimeRequestTests : EmployeeTestBase
         Assert.That(await TestDatabase.GetTimeRequestsAsync(RequestKind.Undertime, yesterday), Is.Empty);
     }
 
-    [Test, Order(8)]
-    [Category("FR-21"), Category("FR-16"), Category("Positive Testing"), Category("Data Verification")]
+    [Test, Order(7)]
+    [Category("FR-22"), Category("FR-17"), Category("Positive Testing"), Category("Data Verification")]
     [Description("TC-24: Edit one's own Pending undertime from 15:00-17:00 to 16:00-17:00. Expected: changes saved; duration recalculated to 60 minutes; still Pending.")]
     public async Task TC_24_EditPendingUndertime_RecalculatesDuration()
     {
@@ -290,9 +280,9 @@ public class UndertimeRequestTests : EmployeeTestBase
         }
     }
 
-    [Test, Order(9)]
-    [Category("FR-22"), Category("Negative Testing"), Category("Business Rule Verification")]
-    [Description("TC-25: Try to edit or delete an undertime request that the manager already approved. Expected: Edit and Delete are not offered and the server refuses the delete; the request stays Approved.")]
+    [Test, Order(8)]
+    [Category("FR-23"), Category("Negative Testing"), Category("Business Rule Verification")]
+    [Description("TC-25: Try to edit or delete an undertime request that the manager already approved. Expected: Edit and Delete are not offered and the server refuses the delete and the edit; the request stays Approved.")]
     public async Task TC_25_ApprovedUndertime_CannotBeEditedOrDeleted()
     {
         var day = TestDates.Day(28);
@@ -329,7 +319,21 @@ public class UndertimeRequestTests : EmployeeTestBase
             Assert.That(message, Does.Contain("already been reviewed"));
         }
 
-        // Step 4: The request is still stored and still Approved, with the same times.
+        // Step 4: Send an edit for the request straight to the server; it is refused the same way.
+        var (editStatus, editMessage) = await myRequests.PostUpdateAsync(new Dictionary<string, string>
+        {
+            ["requestId"] = requestId,
+            ["start"] = MyRequestsPage.Iso(absenceStart.AddHours(1)),
+            ["end"] = MyRequestsPage.Iso(shiftEnd),
+            ["reason"] = "Changed after approval"
+        });
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(editStatus, Is.EqualTo(409), "The server must refuse to edit a reviewed request.");
+            Assert.That(editMessage, Does.Contain("already been reviewed"));
+        }
+
+        // Step 5: The request is still stored and still Approved, with the same times.
         var stored = (await TestDatabase.GetTimeRequestsAsync(RequestKind.Undertime, day)).Single();
         using (Assert.EnterMultipleScope())
         {

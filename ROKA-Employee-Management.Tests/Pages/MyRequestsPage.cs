@@ -28,6 +28,9 @@ public class MyRequestsPage(IPage page)
     public ILocator ReasonInput => page.Locator("#mr-reason");
     public ILocator SubmitButton => page.Locator("#mr-submit");
 
+    /// <summary>The (hidden) file box behind "Browse…" (leave requests only).</summary>
+    public ILocator AttachmentInput => page.Locator("#mr-attachment");
+
     /// <summary>"Duration: 2 days" / "Duration: 1.8 hrs (105 mins)", worked out while typing.</summary>
     public ILocator Estimate => page.Locator("#mr-estimate");
 
@@ -153,6 +156,33 @@ public class MyRequestsPage(IPage page)
     /// <summary>Sends the Delete call the popup would send, for a request whose Delete button is not shown.</summary>
     public Task<(int Status, string Message)> PostDeleteAsync(string requestId) =>
         PostAsync("data-delete-url", new Dictionary<string, string> { ["requestId"] = requestId });
+
+    /// <summary>Sends the Save Changes call the Edit popup would send, for a request whose Edit button is not shown.</summary>
+    public Task<(int Status, string Message)> PostUpdateAsync(IDictionary<string, string> values) =>
+        PostAsync("data-update-url", values);
+
+    /// <summary>Sends a New Request with one attached file (multipart, as the popup does), without the page's own checks.</summary>
+    public async Task<(int Status, string Message)> PostNewRequestWithFileAsync(IDictionary<string, string> values,
+        string fileName, string contentType, byte[] content)
+    {
+        var result = await page.EvaluateAsync<System.Text.Json.JsonElement>(@"async ({ values, fileName, contentType, base64 }) => {
+            const url = document.getElementById('mr-directory').getAttribute('data-create-url');
+            const token = document.querySelector('input[name=""__RequestVerificationToken""]').value;
+            const data = new FormData();
+            for (const [k, v] of Object.entries(values)) data.append(k, v);
+            const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+            data.append('attachment', new File([bytes], fileName, { type: contentType }));
+            const response = await fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'RequestVerificationToken': token },
+                body: data
+            });
+            const json = await response.json().catch(() => ({}));
+            return { status: response.status, message: json.message || '' };
+        }", new { values, fileName, contentType, base64 = Convert.ToBase64String(content) });
+        return (result.GetProperty("status").GetInt32(), result.GetProperty("message").GetString() ?? string.Empty);
+    }
 
     private async Task<(int Status, string Message)> PostAsync(string urlAttribute, IDictionary<string, string> values)
     {

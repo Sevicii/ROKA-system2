@@ -4,9 +4,9 @@ One NUnit test per documented test case in test plan TP-001:
 
 | Class | Tests | Feature |
 |---|---|---|
-| `Tests/LeaveRequestTests` | TC_01 – TC_08 | F-01 Leave Request (8) |
-| `Tests/OvertimeRequestTests` | TC_09 – TC_16 | F-02 Overtime Request (8) |
-| `Tests/UndertimeRequestTests` | TC_17 – TC_25 | F-03 Undertime Request (9) |
+| `Tests/LeaveRequestTests` | TC_01 – TC_09 | F-01 Leave Request (9) |
+| `Tests/OvertimeRequestTests` | TC_10 – TC_17 | F-02 Overtime Request (8) |
+| `Tests/UndertimeRequestTests` | TC_18 – TC_25 | F-03 Undertime Request (8) |
 
 25 tests in total, matching the 25 documented test cases (Documents/ROKA_TESTQUA_Test_Plan_25_Test_Cases.docx).
 
@@ -32,4 +32,4 @@ Traits (Test Explorer > Group by Traits): feature (F-01…), feature name, requi
 
 Settings are in `test.runsettings` (base URL, headless). The database connection string is not stored in the repository: the tests use `ELOMS_DB` (environment variable or runsettings) if set, otherwise the web project's User Secrets value `ConnectionStrings:DefaultConnection` (set once with `dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Port=3306;Database=roka_ems;User=root;Password=..."` from the web project folder). Set `ELOMS_HEADLESS` to `false` to watch the browser.
 
-Dates: the app refuses requests that start in the past, so the tests compute their dates from today (`Infrastructure/TestDates.cs`). Each test case keeps the shape of the test plan (one day, Thursday to Sunday, crossing midnight, 30 Dec to 2 Jan, 10 and 11 days), starting on the first Monday at least 7 days ahead. The "start in the past" cases (TC-06, TC-15, TC-23) use yesterday.
+Dates: the app refuses requests that start in the past, so the tests compute their dates from today (`Infrastructure/TestDates.cs`). Each test case keeps the shape of the test plan (one day, Thursday to Sunday, crossing midnight, 30 Dec to 2 Jan, 10 and 11 days), starting on the first Monday at least 7 days ahead. The "start in the past" cases (TC-06, TC-16, TC-23) use yesterday.

@@ -5,7 +5,7 @@ using ROKA_Employee_Management.Tests.Pages;
 namespace ROKA_Employee_Management.Tests.Tests;
 
 /// <summary>
-/// Feature F-02 Overtime Request — test cases TC-09 to TC-16 of test plan TP-001 (Section 7.2 / 8).
+/// Feature F-02 Overtime Request — test cases TC-10 to TC-17 of test plan TP-001 (Section 7.2 / 8).
 /// Requests are filed on My Requests (New Request popup, type Overtime).
 /// </summary>
 [TestFixture]
@@ -78,9 +78,9 @@ public class OvertimeRequestTests : EmployeeTestBase
     }
 
     [Test, Order(1)]
-    [Category("FR-08"), Category("FR-09"), Category("Positive Testing"), Category("Data Verification")]
-    [Description("TC-09: Submit valid overtime from 18:00 to 20:00. Expected: saved as Pending; 120 minutes (2 hours).")]
-    public async Task TC_09_SubmitValidOvertime_SavedAsPendingWith120Minutes()
+    [Category("FR-09"), Category("FR-10"), Category("Positive Testing"), Category("Data Verification")]
+    [Description("TC-10: Submit valid overtime from 18:00 to 20:00. Expected: saved as Pending; 120 minutes (2 hours).")]
+    public async Task TC_10_SubmitValidOvertime_SavedAsPendingWith120Minutes()
     {
         await SubmitAndVerifySavedAsync(
             TestDates.At(7, 18), TestDates.At(7, 20),
@@ -89,9 +89,9 @@ public class OvertimeRequestTests : EmployeeTestBase
     }
 
     [Test, Order(2)]
-    [Category("FR-09"), Category("Data Verification")]
-    [Description("TC-10: Submit overtime from 18:00 to 19:45. Expected: 105 minutes (1.75 hours).")]
-    public async Task TC_10_OvertimeDuration_IsCalculatedToTheMinute()
+    [Category("FR-10"), Category("Data Verification")]
+    [Description("TC-11: Submit overtime from 18:00 to 19:45. Expected: 105 minutes (1.75 hours).")]
+    public async Task TC_11_OvertimeDuration_IsCalculatedToTheMinute()
     {
         await SubmitAndVerifySavedAsync(
             TestDates.At(8, 18), TestDates.At(8, 19, 45),
@@ -100,9 +100,9 @@ public class OvertimeRequestTests : EmployeeTestBase
     }
 
     [Test, Order(3)]
-    [Category("FR-10"), Category("Negative Testing"), Category("Boundary Value Analysis")]
-    [Description("TC-11: Submit overtime with an end time earlier than the start time. Expected: rejected; nothing saved.")]
-    public async Task TC_11_OvertimeEndBeforeStart_IsRejected()
+    [Category("FR-11"), Category("Negative Testing"), Category("Boundary Value Analysis")]
+    [Description("TC-12: Submit overtime with an end time earlier than the start time. Expected: rejected; nothing saved.")]
+    public async Task TC_12_OvertimeEndBeforeStart_IsRejected()
     {
         var day = TestDates.Day(9);
         var myRequests = await OpenMyRequestsAsync();
@@ -125,9 +125,9 @@ public class OvertimeRequestTests : EmployeeTestBase
     }
 
     [Test, Order(4)]
-    [Category("FR-11"), Category("Negative Testing")]
-    [Description("TC-12: Submit overtime with a blank reason. Expected: required-field validation appears; nothing saved.")]
-    public async Task TC_12_OvertimeWithBlankReason_IsRejected()
+    [Category("FR-12"), Category("Negative Testing")]
+    [Description("TC-13: Submit overtime with a blank reason. Expected: required-field validation appears; nothing saved.")]
+    public async Task TC_13_OvertimeWithBlankReason_IsRejected()
     {
         var day = TestDates.Day(10);
         var myRequests = await OpenMyRequestsAsync();
@@ -149,9 +149,9 @@ public class OvertimeRequestTests : EmployeeTestBase
     }
 
     [Test, Order(5)]
-    [Category("FR-12"), Category("Boundary Value Analysis"), Category("Data Verification")]
-    [Description("TC-13: Submit overtime from 22:00 to 02:00 of the next day. Expected: saved as Pending; 240 minutes (4 hours).")]
-    public async Task TC_13_OvertimeCrossingMidnight_SavedWith240Minutes()
+    [Category("FR-13"), Category("Boundary Value Analysis"), Category("Data Verification")]
+    [Description("TC-14: Submit overtime from 22:00 to 02:00 of the next day. Expected: saved as Pending; 240 minutes (4 hours).")]
+    public async Task TC_14_OvertimeCrossingMidnight_SavedWith240Minutes()
     {
         await SubmitAndVerifySavedAsync(
             TestDates.At(11, 22), TestDates.At(12, 2),
@@ -160,9 +160,9 @@ public class OvertimeRequestTests : EmployeeTestBase
     }
 
     [Test, Order(6)]
-    [Category("FR-10"), Category("Negative Testing"), Category("Boundary Value Analysis")]
-    [Description("TC-14: Submit overtime whose end equals its start (0 minutes). Expected: rejected; nothing saved.")]
-    public async Task TC_14_OvertimeEndEqualToStart_IsRejected()
+    [Category("FR-11"), Category("Negative Testing"), Category("Boundary Value Analysis")]
+    [Description("TC-15: Submit overtime whose end equals its start (0 minutes). Expected: rejected; nothing saved.")]
+    public async Task TC_15_OvertimeEndEqualToStart_IsRejected()
     {
         var day = TestDates.Day(15);
         var myRequests = await OpenMyRequestsAsync();
@@ -181,9 +181,9 @@ public class OvertimeRequestTests : EmployeeTestBase
     }
 
     [Test, Order(7)]
-    [Category("FR-13"), Category("Negative Testing"), Category("Boundary Value Analysis")]
-    [Description("TC-15: Submit overtime that started yesterday. Expected: the page blocks it, the server refuses it; nothing saved.")]
-    public async Task TC_15_OvertimeStartingInThePast_IsRejected()
+    [Category("FR-14"), Category("Negative Testing"), Category("Boundary Value Analysis")]
+    [Description("TC-16: Submit overtime that started yesterday. Expected: the page blocks it, the server refuses it; nothing saved.")]
+    public async Task TC_16_OvertimeStartingInThePast_IsRejected()
     {
         var yesterday = TestDates.Yesterday;
         var myRequests = await OpenMyRequestsAsync();
@@ -213,9 +213,9 @@ public class OvertimeRequestTests : EmployeeTestBase
     }
 
     [Test, Order(8)]
-    [Category("FR-14"), Category("Positive Testing"), Category("Data Verification")]
-    [Description("TC-16: Delete one's own Pending overtime request. Expected: request is removed from the list and from the records.")]
-    public async Task TC_16_DeletePendingOvertimeRequest_RemovesIt()
+    [Category("FR-15"), Category("Positive Testing"), Category("Data Verification")]
+    [Description("TC-17: Delete one's own Pending overtime request. Expected: request is removed from the list and from the records.")]
+    public async Task TC_17_DeletePendingOvertimeRequest_RemovesIt()
     {
         var day = TestDates.Day(16);
         var start = TestDates.At(16, 18);
