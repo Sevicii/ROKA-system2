@@ -13,7 +13,11 @@ public static class AppServer
 
     public static async Task EnsureRunningAsync()
     {
-        if (await IsUpAsync()) return;
+        if (await IsUpAsync())
+        {
+            await WarmUpAsync();
+            return;
+        }
 
         var project = FindWebProject()
             ?? throw new InvalidOperationException(
@@ -46,11 +50,40 @@ public static class AppServer
             if (_started.HasExited)
                 throw new InvalidOperationException(
                     $"The web app stopped while starting (exit code {_started.ExitCode}). Is port 5056 already in use?");
-            if (await IsUpAsync()) return;
+            if (await IsUpAsync())
+            {
+                await WarmUpAsync();
+                return;
+            }
             await Task.Delay(1000);
         }
         Stop();
         throw new TimeoutException($"The web app did not answer at {TestSettings.BaseUrl} within 3 minutes.");
+    }
+
+    /// <summary>
+    /// Requests the login page and the app's own files it links to (CSS, JS, images) once, so the first
+    /// test does not pay the app's first-request start-up cost inside its 15-second browser timeout.
+    /// </summary>
+    private static async Task WarmUpAsync()
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+            var html = await http.GetStringAsync(TestSettings.BaseUrl + "/Account/Login");
+            var assets = System.Text.RegularExpressions.Regex.Matches(html, "(?:href|src)=\"(/[^\"#]+)\"")
+                .Select(m => m.Groups[1].Value)
+                .Distinct();
+            foreach (var asset in assets)
+            {
+                try { using var _ = await http.GetAsync(TestSettings.BaseUrl + asset); }
+                catch { /* a missing file is the page's problem, not the warm-up's */ }
+            }
+        }
+        catch
+        {
+            // Warm-up is best effort; the tests report any real problem.
+        }
     }
 
     public static void Stop()
